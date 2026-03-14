@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Next Consulting — Initiative Adoption Scorecard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      fontFamily: { condensed: ["'Barlow Condensed'", 'sans-serif'] }
+    }
+  }
+}
+</script>
+<style>
+  body { background: #0D0F16; color: #fafafa; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #232330; border-radius: 3px; }
+  input[type="range"] { -webkit-appearance: none; background: rgba(255,255,255,0.08); height: 4px; border-radius: 2px; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #10b981; cursor: pointer; }
+  input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+  @media print {
+    .no-print { display: none !important; }
+    body { background: white !important; color: black !important; }
+    .print-card { break-inside: avoid; }
+    * { color-adjust: exact !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .print-show { display: block !important; }
+    .print-header { display: flex !important; align-items: center; justify-content: space-between; padding: 16px 0; border-bottom: 2px solid #C9A84C; margin-bottom: 16px; }
+    .print-header .print-logo { font-size: 14px; font-weight: 800; letter-spacing: 3px; color: #C9A84C !important; }
+    .print-header .print-meta { font-size: 11px; color: #666 !important; text-align: right; }
+    .print-footer { display: block !important; text-align: center; padding: 12px 0; border-top: 1px solid #ddd; margin-top: 20px; font-size: 9px; color: #999 !important; }
+    .print-expand { display: block !important; }
+    main { overflow: visible !important; padding: 0 !important; }
+    aside { display: none !important; }
+    header { display: none !important; }
+    .h-screen { height: auto !important; }
+    .overflow-hidden { overflow: visible !important; }
+    .overflow-y-auto { overflow: visible !important; }
+    [class*="bg-black"], [class*="bg-white/"] { background: white !important; }
+    [class*="border-white/"] { border-color: #ddd !important; }
+    [class*="text-zinc-"] { color: #333 !important; }
+    .comment-inline { display: block !important; font-size: 10px; color: #666 !important; font-style: italic; margin-top: 2px; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useMemo, useRef } = React;
+
+// ── Constants ──────────────────────────────────────────────
+const LAYER_ROLES = {
+  1: ['Sales Consultant', 'BDC Agent', 'Service Advisor', 'Technician', 'Porter', 'Lot Attendant', 'Salesperson'],
+  2: ['Sales Manager', 'GSM', 'F&I Manager', 'Finance Manager', 'Service Manager', 'Parts Manager', 'BDC Manager', 'Trainer'],
+  3: ['GM', 'General Manager', 'Dealer Principal', 'Owner', 'COO', 'CFO', 'Upper Management']
+};
+const LAYER_NAMES = { 1: 'Execution', 2: 'Enforcement', 3: 'Leadership' };
+const LAYER_SUBS = { 1: 'Performs the process', 2: 'Coaches & enforces', 3: 'Prioritizes & supports' };
+const LAYER_COLORS = { 1: '#4C9EFF', 2: '#FF9500', 3: '#C9A84C' };
+const ALL_ROLES = [...LAYER_ROLES[3], ...LAYER_ROLES[2], ...LAYER_ROLES[1]];
+
+const DISC_LABELS = { D: 'Dominant', I: 'Influence', S: 'Steadiness', C: 'Compliance' };
+const DISC_ARCHETYPES = {
+  DD:{label:"The Closer",desc:"Results-obsessed. Pushes hard to win. Needs structure to avoid burnout."},
+  DI:{label:"The Charger",desc:"High energy, persuasive, relentless. Thrives in competitive floors."},
+  DS:{label:"The Driver",desc:"Focused and methodical. Gets results through persistence, not flash."},
+  DC:{label:"The Strategist",desc:"Analytical competitor. Plans to win. Doesn't leave deals to chance."},
+  ID:{label:"The Rainmaker",desc:"Connects fast and closes hard. Natural deal-maker. Needs follow-up discipline."},
+  II:{label:"The Influencer",desc:"Magnetic people person. Best in high-traffic floor environments."},
+  IS:{label:"The Connector",desc:"Warm, trusted, relationship-first. Customers remember them fondly."},
+  IC:{label:"The Presenter",desc:"Polished communicator who knows the product cold. Credible in F&I."},
+  SD:{label:"The Rock",desc:"Reliable and steady. Won't rush — but will outlast anyone in the store."},
+  SI:{label:"The Team Player",desc:"Collaborative and supportive. Lifts others and builds store culture."},
+  SS:{label:"The Anchor",desc:"Consistency machine. Low drama, high execution. Holds the floor together."},
+  SC:{label:"The Processor",desc:"Detail-oriented, trustworthy, thorough. Excellent at compliance and F&I."},
+  CD:{label:"The Analyst",desc:"Data-driven. Needs convincing — but once bought in, executes perfectly."},
+  CI:{label:"The Expert",desc:"Knowledgeable and personable. Great product demonstrator and educator."},
+  CS:{label:"The Specialist",desc:"Careful, precise, reliable. Built for process-heavy environments."},
+  CC:{label:"The Perfectionist",desc:"High standards across the board. Can over-analyze — rarely makes mistakes."}
+};
+
+const EXEC_DIMS = [
+  { key: 'adoption', label: 'Initiative Adoption' },
+  { key: 'coaching', label: 'Coaching Receptivity' },
+  { key: 'compliance', label: 'Process Compliance' },
+  { key: 'followThrough', label: 'Follow-Through' },
+  { key: 'adaptability', label: 'Adaptability' },
+  { key: 'selfDirection', label: 'Self-Direction' },
+];
+
+const ROLE_KPIS = {
+  'Salesperson':       [{key:'units',label:'Units/Mo',target:12,format:'num',suffix:''},{key:'frontGross',label:'Front Gross',target:2800,format:'$',suffix:'$'},{key:'csi',label:'CSI',target:90,format:'num',suffix:'%'},{key:'closeRate',label:'Close Rate',target:25,format:'num',suffix:'%'},{key:'testDrives',label:'Test Drives',target:20,format:'num',suffix:''},{key:'appts',label:'Appts Set',target:15,format:'num',suffix:''}],
+  'Sales Consultant':  [{key:'units',label:'Units/Mo',target:12,format:'num',suffix:''},{key:'frontGross',label:'Front Gross',target:2800,format:'$',suffix:'$'},{key:'csi',label:'CSI',target:90,format:'num',suffix:'%'},{key:'closeRate',label:'Close Rate',target:25,format:'num',suffix:'%'},{key:'testDrives',label:'Test Drives',target:20,format:'num',suffix:''},{key:'appts',label:'Appts Set',target:15,format:'num',suffix:''}],
+  'Sales Manager':     [{key:'teamUnits',label:'Team Units',target:60,format:'num',suffix:''},{key:'totalGross',label:'Total Gross',target:180000,format:'$',suffix:'$'},{key:'pvu',label:'Gross/Unit',target:3200,format:'$',suffix:'$'},{key:'deskDeals',label:'Desk Deals',target:120,format:'num',suffix:''},{key:'floorConv',label:'Floor Conv',target:22,format:'num',suffix:'%'},{key:'holdbacks',label:'Days Turn',target:45,format:'num',suffix:'d'}],
+  'GSM':               [{key:'teamUnits',label:'Team Units',target:80,format:'num',suffix:''},{key:'totalGross',label:'Total Gross',target:280000,format:'$',suffix:'$'},{key:'pvu',label:'Gross/Unit',target:3400,format:'$',suffix:'$'},{key:'deskDeals',label:'Desk Deals',target:160,format:'num',suffix:''},{key:'floorConv',label:'Floor Conv',target:24,format:'num',suffix:'%'},{key:'holdbacks',label:'Days Turn',target:42,format:'num',suffix:'d'}],
+  'Finance Manager':   [{key:'pvr',label:'PVR',target:1800,format:'$',suffix:'$'},{key:'warranty',label:'Warranty%',target:70,format:'num',suffix:'%'},{key:'gap',label:'GAP%',target:55,format:'num',suffix:'%'},{key:'reserve',label:'Reserve/Unit',target:900,format:'$',suffix:'$'},{key:'csi',label:'F&I CSI',target:92,format:'num',suffix:'%'},{key:'deals',label:'Deals/Mo',target:55,format:'num',suffix:''}],
+  'F&I Manager':       [{key:'pvr',label:'PVR',target:1800,format:'$',suffix:'$'},{key:'warranty',label:'Warranty%',target:70,format:'num',suffix:'%'},{key:'gap',label:'GAP%',target:55,format:'num',suffix:'%'},{key:'reserve',label:'Reserve/Unit',target:900,format:'$',suffix:'$'},{key:'csi',label:'F&I CSI',target:92,format:'num',suffix:'%'},{key:'deals',label:'Deals/Mo',target:55,format:'num',suffix:''}],
+  'Trainer':           [{key:'sessions',label:'Sessions',target:20,format:'num',suffix:''},{key:'trainees',label:'Trainees',target:8,format:'num',suffix:''},{key:'retention',label:'90-Day Ret',target:80,format:'num',suffix:'%'},{key:'skillScore',label:'Skill Avg',target:85,format:'num',suffix:'%'},{key:'closeDelta',label:'Close Delta',target:5,format:'num',suffix:'%'},{key:'certPassed',label:'Certs',target:10,format:'num',suffix:''}],
+  'Service Advisor':   [{key:'hours',label:'Hours/RO',target:2.5,format:'num',suffix:''},{key:'csi',label:'CSI',target:92,format:'num',suffix:'%'},{key:'ros',label:'ROs/Day',target:12,format:'num',suffix:''},{key:'elr',label:'ELR',target:85,format:'$',suffix:'$'},{key:'retention',label:'Retention',target:65,format:'num',suffix:'%'},{key:'upsell',label:'Upsell %',target:30,format:'num',suffix:'%'}],
+  'Service Manager':   [{key:'absorption',label:'Absorption',target:80,format:'num',suffix:'%'},{key:'hours',label:'Hrs/RO',target:2.8,format:'num',suffix:''},{key:'csi',label:'CSI',target:92,format:'num',suffix:'%'},{key:'elr',label:'ELR',target:90,format:'$',suffix:'$'},{key:'retention',label:'Cust Ret',target:68,format:'num',suffix:'%'},{key:'techProd',label:'Tech Prod',target:110,format:'num',suffix:'%'}],
+  'BDC Agent':         [{key:'calls',label:'Calls/Day',target:80,format:'num',suffix:''},{key:'appts',label:'Appts Set',target:12,format:'num',suffix:''},{key:'showRate',label:'Show Rate',target:65,format:'num',suffix:'%'},{key:'contactRate',label:'Contact%',target:40,format:'num',suffix:'%'},{key:'leadResp',label:'Resp Time',target:5,format:'num',suffix:'m'},{key:'conversion',label:'Lead Conv',target:15,format:'num',suffix:'%'}],
+  'BDC Manager':       [{key:'teamAppts',label:'Team Appts',target:200,format:'num',suffix:''},{key:'showRate',label:'Show Rate',target:65,format:'num',suffix:'%'},{key:'contactRate',label:'Contact%',target:45,format:'num',suffix:'%'},{key:'respTime',label:'Avg Resp',target:5,format:'num',suffix:'m'},{key:'conversion',label:'Conv Rate',target:18,format:'num',suffix:'%'},{key:'cost',label:'Cost/Appt',target:35,format:'$',suffix:'$'}],
+  'GM':                [{key:'storeUnits',label:'Units',target:150,format:'num',suffix:''},{key:'totalGross',label:'Total Gross',target:600000,format:'$',suffix:'$'},{key:'expense',label:'Expense%',target:72,format:'num',suffix:'%'},{key:'mktShare',label:'Mkt Share',target:18,format:'num',suffix:'%'},{key:'csiStore',label:'Store CSI',target:90,format:'num',suffix:'%'},{key:'turnover',label:'Turnover%',target:20,format:'num',suffix:'%'}],
+  'General Manager':   [{key:'storeUnits',label:'Units',target:150,format:'num',suffix:''},{key:'totalGross',label:'Total Gross',target:600000,format:'$',suffix:'$'},{key:'expense',label:'Expense%',target:72,format:'num',suffix:'%'},{key:'mktShare',label:'Mkt Share',target:18,format:'num',suffix:'%'},{key:'csiStore',label:'Store CSI',target:90,format:'num',suffix:'%'},{key:'turnover',label:'Turnover%',target:20,format:'num',suffix:'%'}],
+  'Dealer Principal':  [{key:'groupUnits',label:'Group Units',target:500,format:'num',suffix:''},{key:'groupGross',label:'Grp Gross',target:2000000,format:'$',suffix:'$'},{key:'rooftops',label:'Rooftops',target:4,format:'num',suffix:''},{key:'netProfit',label:'Net Profit%',target:4,format:'num',suffix:'%'},{key:'turnover',label:'Mgr Ret',target:85,format:'num',suffix:'%'},{key:'floorPlan',label:'Days Supply',target:55,format:'num',suffix:'d'}],
+  'Owner':             [{key:'groupUnits',label:'Group Units',target:500,format:'num',suffix:''},{key:'groupGross',label:'Grp Gross',target:2000000,format:'$',suffix:'$'},{key:'rooftops',label:'Rooftops',target:4,format:'num',suffix:''},{key:'netProfit',label:'Net Profit%',target:4,format:'num',suffix:'%'},{key:'turnover',label:'Mgr Ret',target:85,format:'num',suffix:'%'},{key:'floorPlan',label:'Days Supply',target:55,format:'num',suffix:'d'}],
+  'Upper Management':  [{key:'groupUnits',label:'Group Units',target:500,format:'num',suffix:''},{key:'groupGross',label:'Grp Gross',target:2000000,format:'$',suffix:'$'},{key:'rooftops',label:'Rooftops',target:4,format:'num',suffix:''},{key:'netProfit',label:'Net Profit%',target:4,format:'num',suffix:'%'},{key:'turnover',label:'Mgr Ret',target:85,format:'num',suffix:'%'},{key:'floorPlan',label:'Days Supply',target:55,format:'num',suffix:'d'}],
+};
+const LOWER_IS_BETTER = ['turnover', 'expense', 'holdbacks', 'floorPlan', 'respTime', 'leadResp', 'cost'];
+
+const SEVERITY_CONFIG = {
+  critical: { label: 'CRITICAL', text: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/30', dot: 'bg-red-500' },
+  high:     { label: 'HIGH',     text: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30', dot: 'bg-orange-500' },
+  medium:   { label: 'MEDIUM',   text: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30', dot: 'bg-amber-500' },
+  low:      { label: 'LOW',      text: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30', dot: 'bg-emerald-500' },
+};
+
+const STORAGE_KEY = 'initiative-scorecard-data';
+
+function genId() { return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36); }
+
+function getWeekLabel(date) {
+  const d = date ? new Date(date) : new Date();
+  const jan1 = new Date(d.getFullYear(), 0, 1);
+  const days = Math.floor((d - jan1) / 86400000);
+  const week = Math.ceil((days + jan1.getDay() + 1) / 7);
+  return d.getFullYear() + '-W' + String(week).padStart(2, '0');
+}
+
+function getWeekDateRange(date) {
+  const d = date ? new Date(date) : new Date();
+  const day = d.getDay();
+  const mon = new Date(d);
+  mon.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
+  const fri = new Date(mon);
+  fri.setDate(mon.getDate() + 4);
+  const fmt = (dt) => dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return fmt(mon) + ' – ' + fmt(fri);
+}
+
+function roleToLayer(role) {
+  for (const [layer, roles] of Object.entries(LAYER_ROLES)) {
+    if (roles.includes(role)) return Number(layer);
+  }
+  return 1;
+}
+
+function getArchetype(disc) {
+  const sorted = [{k:'D',v:disc.D},{k:'I',v:disc.I},{k:'S',v:disc.S},{k:'C',v:disc.C}].sort((a,b) => b.v - a.v);
+  return DISC_ARCHETYPES[sorted[0].k + sorted[1].k] || { label: 'Balanced', desc: 'Adaptable profile — style varies by situation.' };
+}
+
+function scoreColor(v) {
+  if (v >= 8) return 'text-emerald-400';
+  if (v >= 6) return 'text-amber-300';
+  if (v >= 4) return 'text-orange-400';
+  return 'text-red-400';
+}
+function scoreColorHex(v) {
+  if (v >= 8) return '#34d399';
+  if (v >= 6) return '#fcd34d';
+  if (v >= 4) return '#fb923c';
+  return '#f87171';
+}
+function scoreBg(v) {
+  if (v >= 8) return 'bg-emerald-500';
+  if (v >= 6) return 'bg-amber-400';
+  if (v >= 4) return 'bg-orange-500';
+  return 'bg-red-500';
+}
+
+function fmtKpi(v, def) {
+  if (v === undefined || v === null || v === '') return '—';
+  if (def.format === '$') return '$' + Number(v).toLocaleString();
+  return v + def.suffix;
+}
+function kpiRatio(v, target, key) {
+  if (v === undefined || v === null || v === '') return 0;
+  const low = LOWER_IS_BETTER.includes(key);
+  return low ? target / v : v / target;
+}
+function kpiColor(ratio) {
+  if (ratio >= 1) return 'text-emerald-400';
+  if (ratio >= 0.9) return 'text-amber-300';
+  if (ratio >= 0.75) return 'text-orange-400';
+  return 'text-red-400';
+}
+
+// ── Diagnosis Engine ───────────────────────────────────────
+function diagnose(s) {
+  if (!s) return null;
+  const { intent = 0, execution = 0, quality = 0, consistency = 0 } = s;
+  if (!intent && !execution && !quality && !consistency) return null;
+  const avg = (intent + execution + quality + consistency) / 4;
+  if (avg >= 8.5) return { label: 'Institutionalized', color: 'emerald', hex: '#34C759', desc: 'Fully adopted. Process is now habit.', flag: false };
+  if (avg >= 7.0) return { label: 'Strong Adoption', color: 'green', hex: '#34C759', desc: 'Consistently executing at a high level.', flag: false };
+  if (intent >= 7 && execution >= 6 && consistency <= 3) return { label: 'Inconsistent Performer', color: 'amber', hex: '#FF9500', desc: 'Knows it and does it well — but not reliably.', flag: true };
+  if (intent >= 7 && consistency <= 4) return { label: 'Knows But Won\'t', color: 'orange', hex: '#FF6B30', desc: 'Understands the initiative but execution is selective.', flag: true };
+  if (intent <= 3 && execution <= 4) return { label: 'Not Bought In', color: 'red', hex: '#FF3B30', desc: 'No understanding, no execution. Needs direct intervention.', flag: true };
+  if (execution >= 7 && quality <= 4) return { label: 'Going Through Motions', color: 'amber', hex: '#FF9500', desc: 'Activity exists but quality is missing.', flag: true };
+  if (intent >= 6 && execution <= 4) return { label: 'Intent Gap', color: 'yellow', hex: '#FF9500', desc: 'Wants to but execution hasn\'t followed. Skill or support issue.', flag: true };
+  if (avg >= 5.0) return { label: 'Developing', color: 'amber', hex: '#C9A84C', desc: 'Early-stage adoption. Trending correctly but not consistent.', flag: false };
+  if (avg >= 3.0) return { label: 'At Risk', color: 'orange', hex: '#FF9500', desc: 'Low adoption. Requires immediate coaching attention.', flag: true };
+  return { label: 'Failing', color: 'red', hex: '#FF3B30', desc: 'Initiative has not been adopted. Investigate root cause.', flag: true };
+}
+
+// ── Cascade Diagnosis ──────────────────────────────────────
+function diagnoseCascade(l3, l2, l1) {
+  // All nulls = no data
+  if (l3 === null && l2 === null && l1 === null) return null;
+  const v3 = l3 !== null ? parseFloat(l3) : null;
+  const v2 = l2 !== null ? parseFloat(l2) : null;
+  const v1 = l1 !== null ? parseFloat(l1) : null;
+
+  // Not enough layers scored
+  const scored = [v3, v2, v1].filter(v => v !== null);
+  if (scored.length < 2) return { label: 'Insufficient Data', desc: 'Need at least 2 layers scored to analyze cascade.', color: 'zinc', hex: '#666', severity: 0 };
+
+  const min = Math.min(...scored);
+  const max = Math.max(...scored);
+
+  // All layers strong
+  if (min >= 7) return { label: 'Full Cascade', desc: 'Adoption is flowing through all layers. Initiative is healthy.', color: 'emerald', hex: '#34C759', severity: 0 };
+
+  // Leadership not bought in (top-down failure)
+  if (v3 !== null && v3 < 5) return { label: 'Leadership Gap', desc: 'Leadership hasn\'t prioritized this. Nothing below will stick until L3 buys in.', color: 'red', hex: '#FF3B30', severity: 3 };
+
+  // Leadership strong, enforcement weak
+  if (v3 !== null && v3 >= 6.5 && v2 !== null && v2 < 5) return { label: 'Enforcement Breakdown', desc: 'Leadership supports it but managers aren\'t coaching or holding accountable.', color: 'orange', hex: '#FF6B30', severity: 2 };
+
+  // Enforcement strong, execution weak
+  if (v2 !== null && v2 >= 6.5 && v1 !== null && v1 < 5) return { label: 'Floor Disconnect', desc: 'Managers are enforcing but the floor isn\'t executing. Skill gap or passive resistance.', color: 'amber', hex: '#FF9500', severity: 2 };
+
+  // Leadership + enforcement strong, execution still struggling
+  if (v3 !== null && v3 >= 6 && v2 !== null && v2 >= 6 && v1 !== null && v1 < 5) return { label: 'Execution Stall', desc: 'Top 2 layers aligned but floor adoption hasn\'t followed. Training or accountability gap.', color: 'amber', hex: '#FF9500', severity: 2 };
+
+  // General decline top to bottom
+  if (v3 !== null && v2 !== null && v1 !== null && v3 > v2 && v2 > v1 && max - min > 2) return { label: 'Cascading Decay', desc: 'Adoption weakens at each layer. Signal is being lost as it flows down.', color: 'orange', hex: '#FF6B30', severity: 2 };
+
+  // Inverted — floor stronger than leadership
+  if (v1 !== null && v3 !== null && v1 > v3 + 1.5) return { label: 'Bottom-Up Adoption', desc: 'Floor is outperforming leadership commitment. Risk: will fade without top-down reinforcement.', color: 'amber', hex: '#C9A84C', severity: 1 };
+
+  // Moderate across the board
+  if (min >= 5) return { label: 'Developing Cascade', desc: 'All layers engaged but none strong. Needs focused push at the weakest layer.', color: 'blue', hex: '#4C9EFF', severity: 1 };
+
+  // Default
+  return { label: 'Weak Adoption', desc: 'Multiple layers underperforming. Needs root-cause investigation.', color: 'orange', hex: '#FF9500', severity: 2 };
+}
+
+// ── Biggest Gap (for baseball card) ────────────────────────
+function findBiggestGap(person, initiatives, allPeople) {
+  const active = initiatives.filter(i => i.status === 'active' && (i.assignedPeople || []).includes(person.id));
+  if (!active.length) return null;
+
+  let worst = null;
+  active.forEach(init => {
+    const sc = person.adoptionScores?.[init.id];
+    if (!sc || (!sc.intent && !sc.execution && !sc.quality && !sc.consistency)) return;
+    const avg = (sc.intent + sc.execution + sc.quality + sc.consistency) / 4;
+    const diag = diagnose(sc);
+    if (!diag || !diag.flag) return;
+    if (!worst || avg < worst.avg) {
+      worst = { init, avg, diag, scores: sc };
+    }
+  });
+
+  if (!worst) return null;
+
+  // Find this person's layer and check if their manager layer is also weak
+  const layer = person.layer || roleToLayer(person.role);
+  let managerContext = null;
+  if (layer < 3) {
+    const mgrLayer = layer + 1;
+    const mgrs = allPeople.filter(p => (p.layer || roleToLayer(p.role)) === mgrLayer);
+    const mgrScored = mgrs.filter(m => {
+      const sc = m.adoptionScores?.[worst.init.id];
+      return sc && (sc.intent || sc.execution || sc.quality || sc.consistency);
+    });
+    if (mgrScored.length > 0) {
+      const mgrAvg = mgrScored.reduce((sum, m) => {
+        const sc = m.adoptionScores[worst.init.id];
+        return sum + (sc.intent + sc.execution + sc.quality + sc.consistency) / 4;
+      }, 0) / mgrScored.length;
+      if (mgrAvg < 6) {
+        managerContext = { avg: mgrAvg.toFixed(1), layerName: LAYER_NAMES[mgrLayer] };
+      }
+    }
+  }
+
+  return { ...worst, managerContext };
+}
+
+function calcAHI(person, initiatives) {
+  const assigned = initiatives.filter(i => i.status === 'active' && (i.assignedPeople || []).includes(person.id));
+  if (!assigned.length) return null;
+  let total = 0, count = 0;
+  assigned.forEach(init => {
+    const s = person.adoptionScores?.[init.id];
+    if (s && (s.intent || s.execution || s.quality || s.consistency)) {
+      total += (s.intent + s.execution + s.quality + s.consistency) / 4;
+      count++;
+    }
+  });
+  return count > 0 ? Math.round(total / count * 10) : null;
+}
+
+function calcExecIndex(person) {
+  const d = person.execution;
+  if (!d) return null;
+  const vals = Object.values(d);
+  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+}
+
+// ── Defaults ───────────────────────────────────────────────
+function defaultOrg() {
+  return {
+    name: '', initiatives: [], people: [], settings: {},
+    weeklyHistory: [],
+    currentWeek: { label: getWeekLabel(), status: 'draft', startedAt: new Date().toISOString() }
+  };
+}
+
+function defaultPerson(role) {
+  const r = role || ALL_ROLES[0];
+  const kpiDefs = ROLE_KPIS[r] || [];
+  const kpis = {};
+  kpiDefs.forEach(d => { kpis[d.key] = null; });
+  return {
+    id: genId(), name: '', role: r, layer: roleToLayer(r),
+    disc: { D: 50, I: 50, S: 50, C: 50 },
+    execution: { adoption: 50, coaching: 50, compliance: 50, followThrough: 50, adaptability: 50, selfDirection: 50 },
+    kpis,
+    adoptionScores: {},
+    problems: []
+  };
+}
+
+function defaultInitiative() {
+  return {
+    id: genId(), name: '', status: 'active', introduced: new Date().toISOString().slice(0, 7),
+    overview: '', expectations: '', successCriteria: '', timeline: '',
+    outcomes: [],
+    assignedPeople: []
+  };
+}
+
+function migrateInitiative(init) {
+  return {
+    ...init,
+    overview: init.overview || init.description || '',
+    expectations: init.expectations || '',
+    successCriteria: init.successCriteria || '',
+    timeline: init.timeline || '',
+    outcomes: (init.outcomes || []).map(o => ({ id: o.id || genId(), text: o.text || '', targetDate: o.targetDate || '', completed: !!o.completed, completedAt: o.completedAt || null })),
+    assignedPeople: init.assignedPeople || []
+  };
+}
+
+// ── Seed Data ──────────────────────────────────────────────
+function getSeedData() {
+  return {
+    name: "Pinnacle Auto Group (Demo)",
+    initiatives: [
+      { id: "i1", name: "Video Walk-Around on Every Up", status: "active", introduced: "2024-10",
+        overview: "Sales consultants send a personalized video walk-around to every customer prior to or during their visit.",
+        expectations: "Every up gets a video within 30 minutes of appointment confirmation or lot arrival. Videos should be 60-90 seconds, highlight 3 key features based on customer needs, and include a personal greeting.",
+        timeline: "Week 1-2: Training rollout. Week 3-4: Supervised execution. Month 2+: Independent with spot checks.",
+        successCriteria: "80% of ups receive a video. Customer engagement rate >40%. Video quality score >7/10 on monthly audit.",
+        outcomes: [
+          { id: "o1a", text: "All sales staff complete video training", targetDate: "2024-11-01", completed: true, completedAt: "2024-10-28" },
+          { id: "o1b", text: "Video platform integrated with CRM", targetDate: "2024-11-15", completed: true, completedAt: "2024-11-12" },
+          { id: "o1c", text: "80% of ups receiving videos consistently", targetDate: "2025-01-01", completed: false, completedAt: null },
+          { id: "o1d", text: "Measurable lift in appointment show rate", targetDate: "2025-02-01", completed: false, completedAt: null }
+        ],
+        assignedPeople: ["p2", "p3", "p4", "p6", "p7", "p8", "p9"]
+      },
+      { id: "i2", name: "Structured 10-Step Sales Process", status: "active", introduced: "2024-08",
+        overview: "Standardized meet/greet through close. Covers needs assessment, product selection, test drive, 4-square, and delivery checklist.",
+        expectations: "Every customer interaction follows the 10-step framework. Managers audit via shadow sessions and CRM notes. Deviations documented and coached same-day.",
+        timeline: "Phased rollout over 6 weeks. Full adoption expected by end of Q4 2024.",
+        successCriteria: "90% process compliance on audits. Close rate improvement of 3+ points. CSI scores maintain or improve.",
+        outcomes: [
+          { id: "o2a", text: "10-step training guide published", targetDate: "2024-09-01", completed: true, completedAt: "2024-08-28" },
+          { id: "o2b", text: "All sales staff certified on process", targetDate: "2024-10-01", completed: true, completedAt: "2024-10-05" },
+          { id: "o2c", text: "Weekly audit process established", targetDate: "2024-10-15", completed: true, completedAt: "2024-10-14" },
+          { id: "o2d", text: "Close rate improves 3+ points org-wide", targetDate: "2025-01-01", completed: false, completedAt: null }
+        ],
+        assignedPeople: ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]
+      },
+      { id: "i3", name: "Daily 9AM Accountability Huddle", status: "monitoring", introduced: "2024-11",
+        overview: "Morning standup with manager-led numbers review, daily goals, and one skill focus. Max 15 minutes.",
+        expectations: "Huddle starts at 9:00 AM sharp. Manager reviews yesterday's numbers, sets today's targets, and delivers one coaching point. All floor staff attend.",
+        timeline: "Immediate implementation. First 2 weeks: GM observes. Week 3+: Manager-led with spot checks.",
+        successCriteria: "95% attendance rate. Huddle completes in under 15 minutes. Daily goals are specific and measurable.",
+        outcomes: [
+          { id: "o3a", text: "Huddle format and template finalized", targetDate: "2024-11-15", completed: true, completedAt: "2024-11-10" },
+          { id: "o3b", text: "95% daily attendance rate achieved", targetDate: "2025-01-01", completed: false, completedAt: null },
+          { id: "o3c", text: "Manager-led without GM presence", targetDate: "2025-02-01", completed: false, completedAt: null }
+        ],
+        assignedPeople: ["p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]
+      },
+      { id: "i4", name: "T.O. Protocol — Every Unsold Customer", status: "active", introduced: "2024-12",
+        overview: "Every customer who hasn't committed gets a structured manager turn-over before leaving the lot.",
+        expectations: "Salesperson initiates T.O. within 5 minutes of first objection. Manager executes structured re-engagement. No customer leaves without a manager introduction.",
+        timeline: "Week 1: Roleplay training. Week 2-3: Supervised T.O.s. Month 2+: Independent execution with tracking.",
+        successCriteria: "100% of unsold customers get a T.O. Close rate on T.O.d customers >15%. Zero walk-offs without manager contact.",
+        outcomes: [
+          { id: "o4a", text: "T.O. roleplay built into training curriculum", targetDate: "2025-01-15", completed: true, completedAt: "2025-01-12" },
+          { id: "o4b", text: "T.O. tracking integrated into CRM", targetDate: "2025-02-01", completed: false, completedAt: null },
+          { id: "o4c", text: "Walk-off rate drops below 10%", targetDate: "2025-03-01", completed: false, completedAt: null },
+          { id: "o4d", text: "T.O. close rate exceeds 15%", targetDate: "2025-03-01", completed: false, completedAt: null }
+        ],
+        assignedPeople: ["p1", "p2", "p3", "p4", "p7", "p8", "p9"]
+      }
+    ],
+    people: [
+      { id:"p1",name:"Frank Donovan",role:"Upper Management",layer:3,disc:{D:82,I:54,S:38,C:71},execution:{adoption:72,coaching:65,compliance:80,followThrough:78,adaptability:60,selfDirection:88},kpis:{groupUnits:412,groupGross:1720000,rooftops:3,netProfit:3.2,turnover:78,floorPlan:61},adoptionScores:{i1:{intent:7,execution:5,quality:5,consistency:4,notes:"Aware of initiative. Has not modeled or reinforced in store visits."},i2:{intent:9,execution:8,quality:8,consistency:7,notes:"Champions the 10-step verbally. Reviews adherence in GM meetings."},i3:{intent:8,execution:7,quality:7,consistency:6,notes:"Endorsed the huddle. Has attended 2 of last 8 store visits."},i4:{intent:8,execution:6,quality:6,consistency:5,notes:"Supports T.O. protocol verbally but has not observed or reinforced."}},problems:[{id:"pb1",title:"Below-target net profit margin",severity:"critical",description:"3.2% net vs 4% target — expense creep and soft used car gross.",solutions:[{id:"s1",title:"Full expense audit across all 3 stores",effort:"Medium",impact:"High"}],actionItems:[{id:"a1",text:"Pull P&L line-by-line for all 3 rooftops",done:true},{id:"a2",text:"Set hard expense cap targets per department",done:false}],progress:40,outcome:"Vendor audits revealed $18K/mo recoverable."}]},
+      { id:"p2",name:"Sandra Ruiz",role:"General Manager",layer:3,disc:{D:74,I:68,S:42,C:55},execution:{adoption:80,coaching:74,compliance:70,followThrough:82,adaptability:76,selfDirection:79},kpis:{storeUnits:128,totalGross:487000,expense:76,mktShare:15,csiStore:87,turnover:28},adoptionScores:{i1:{intent:7,execution:6,quality:6,consistency:5,notes:"Adopted the concept but enforcement with managers is inconsistent."},i2:{intent:9,execution:8,quality:8,consistency:8,notes:"Strong champion. Audits process adherence in weekly 1:1s."},i3:{intent:9,execution:9,quality:8,consistency:8,notes:"Runs the huddle herself when on floor. Clear owner."},i4:{intent:9,execution:8,quality:7,consistency:7,notes:"Introduced T.O. protocol and holding managers accountable."}},problems:[{id:"pb3",title:"CSI score 3 pts below OEM threshold",severity:"critical",description:"Store at 87% vs 90% — at risk of losing ~$40K/mo in incentives.",solutions:[{id:"s6",title:"24hr delivery follow-up call standard",effort:"Low",impact:"High"}],actionItems:[{id:"a8",text:"Identify bottom 5 CSI offenders by name",done:true},{id:"a10",text:"Track weekly CSI data on whiteboard",done:false}],progress:55,outcome:"Trending 89.2 last 3 weeks."}]},
+      { id:"p3",name:"Marcus Bell",role:"Sales Manager",layer:2,disc:{D:78,I:61,S:44,C:48},execution:{adoption:68,coaching:72,compliance:65,followThrough:70,adaptability:74,selfDirection:80},kpis:{teamUnits:54,totalGross:162000,pvu:3000,deskDeals:108,floorConv:19,holdbacks:52},adoptionScores:{i1:{intent:6,execution:4,quality:4,consistency:3,notes:"Not reinforcing with sales team. Sees it as extra work."},i2:{intent:8,execution:7,quality:7,consistency:6,notes:"Coaches 10-step selectively — mostly on deals he's already desking."},i3:{intent:9,execution:8,quality:8,consistency:7,notes:"Runs tight huddles. Best on team at this initiative."},i4:{intent:7,execution:5,quality:5,consistency:4,notes:"Aware but not enforcing consistently. Allows salespeople to let customers leave."}},problems:[{id:"pb5",title:"Floor conversion 19% vs 22% target",severity:"high",description:"Team writing enough ups but losing deals in negotiation.",solutions:[{id:"s11",title:"Desk every deal within 5 min of T.O.",effort:"Low",impact:"High"}],actionItems:[{id:"a14",text:"Shadow each salesperson for one full day",done:true},{id:"a16",text:"Require T.O. on every customer who leaves",done:false}],progress:45,outcome:"Close rate improved to 20.5% last week."}]},
+      { id:"p4",name:"Denise Tran",role:"Sales Manager",layer:2,disc:{D:55,I:72,S:60,C:62},execution:{adoption:84,coaching:88,compliance:76,followThrough:75,adaptability:82,selfDirection:70},kpis:{teamUnits:38,totalGross:95000,pvu:2500,deskDeals:76,floorConv:21,holdbacks:42},adoptionScores:{i1:{intent:8,execution:7,quality:7,consistency:7,notes:"Adopted and coaching her reps. Quality improving over last 30 days."},i2:{intent:8,execution:7,quality:7,consistency:7,notes:"Solid. Minor gaps on needs assessment step with newer reps."},i3:{intent:7,execution:6,quality:6,consistency:5,notes:"Huddle happens but runs long and lacks structure sometimes."},i4:{intent:9,execution:8,quality:8,consistency:8,notes:"Enforcing T.O. protocol strongly. Team knows no customer leaves without a manager."}},problems:[{id:"pb7",title:"Used front gross $700 below target",severity:"high",description:"Trade appraisals over market — buying the deal before we negotiate.",solutions:[{id:"s16",title:"Enforce MMR appraisal discipline",effort:"Low",impact:"High"}],actionItems:[{id:"a20",text:"Pull last 30 appraisals vs auction book",done:true},{id:"a21",text:"GSM sign-off on any trade over $25K",done:false}],progress:35,outcome:""}]},
+      { id:"p5",name:"Tommy Okafor",role:"Finance Manager",layer:2,disc:{D:48,I:58,S:70,C:88},execution:{adoption:78,coaching:80,compliance:92,followThrough:86,adaptability:64,selfDirection:72},kpis:{pvr:1620,warranty:62,gap:48,reserve:820,csi:91,deals:48},adoptionScores:{i1:{intent:5,execution:3,quality:3,consistency:2,notes:"Views video walk-arounds as sales team responsibility. Not adopted."},i2:{intent:9,execution:8,quality:9,consistency:8,notes:"Strong process discipline. His step of the 10-step is the tightest in the store."},i3:{intent:7,execution:6,quality:6,consistency:5,notes:"Attends when he can. F&I schedule creates attendance gaps."},i4:{intent:8,execution:7,quality:8,consistency:7,notes:"Participates in T.O. effectively. Closes well when brought in."}},problems:[{id:"pb8",title:"PVR $180 below target",severity:"medium",description:"Warranty and GAP penetration down post-rate hike.",solutions:[{id:"s18",title:"Rebuild menu presentation — needs-based",effort:"Medium",impact:"High"}],actionItems:[{id:"a23",text:"Record 3 F&I interviews for review",done:false},{id:"a24",text:"Practice rate-sensitive objection handling",done:true}],progress:20,outcome:""}]},
+      { id:"p6",name:"Keisha Monroe",role:"Trainer",layer:2,disc:{D:44,I:80,S:72,C:68},execution:{adoption:90,coaching:94,compliance:82,followThrough:80,adaptability:88,selfDirection:76},kpis:{sessions:18,trainees:6,retention:75,skillScore:81,closeDelta:3.2,certPassed:7},adoptionScores:{i1:{intent:10,execution:9,quality:9,consistency:8,notes:"Teaches and demonstrates video walk-arounds in every new hire training."},i2:{intent:10,execution:9,quality:9,consistency:9,notes:"Wrote the current 10-step training guide. Extremely strong."},i3:{intent:9,execution:8,quality:9,consistency:8,notes:"Facilitates many huddles herself. High quality delivery."},i4:{intent:9,execution:8,quality:8,consistency:8,notes:"Built T.O. roleplay into the training curriculum."}},problems:[{id:"pb9",title:"90-day new hire retention at 75%",severity:"medium",description:"New hires hitting a wall in weeks 5-8. Closing skills underdeveloped.",solutions:[{id:"s20",title:"Weekly ride-along in weeks 5-8",effort:"Low",impact:"High"}],actionItems:[{id:"a26",text:"Interview 3 reps who left in 90-day window",done:true},{id:"a28",text:"Launch peer mentorship program",done:false}],progress:60,outcome:"Last cohort: 3 of 4 crossed 90 days."}]},
+      { id:"p7",name:"Jared Kimble",role:"Salesperson",layer:1,disc:{D:60,I:74,S:48,C:32},execution:{adoption:44,coaching:52,compliance:38,followThrough:42,adaptability:60,selfDirection:50},kpis:{units:9,frontGross:2400,csi:84,closeRate:18,testDrives:14,appts:10},adoptionScores:{i1:{intent:5,execution:2,quality:2,consistency:1,notes:"Has not sent a single video in 3 weeks per platform analytics."},i2:{intent:6,execution:4,quality:4,consistency:3,notes:"Skips needs assessment. Goes straight to inventory walk."},i3:{intent:7,execution:7,quality:6,consistency:7,notes:"Shows up and participates. One of the better ones here."},i4:{intent:4,execution:2,quality:2,consistency:1,notes:"Letting customers leave without T.O. consistently."}},problems:[{id:"pb11",title:"CSI 84% — 3 negative surveys this month",severity:"critical",description:"Customers citing lack of follow-through after delivery.",solutions:[{id:"s24",title:"Same-day follow-up call within 2 hours",effort:"Low",impact:"High"}],actionItems:[{id:"a32",text:"Call all 3 negative survey customers",done:true},{id:"a33",text:"Use delivery checklist on every car",done:false}],progress:30,outcome:""},{id:"pb12",title:"Close rate 18% — 7 pts below team avg",severity:"high",description:"Deals stalling after first pencil. Not asking for the business.",solutions:[{id:"s26",title:"Ride-along with top performer for 3 days",effort:"Low",impact:"High"}],actionItems:[{id:"a35",text:"Track every lost deal with reason code",done:false},{id:"a36",text:"1:1 closing skills session with Marcus",done:true}],progress:15,outcome:""}]},
+      { id:"p8",name:"Tony Vega",role:"Salesperson",layer:1,disc:{D:70,I:82,S:44,C:40},execution:{adoption:82,coaching:78,compliance:70,followThrough:80,adaptability:85,selfDirection:88},kpis:{units:16,frontGross:3200,csi:93,closeRate:29,testDrives:24,appts:19},adoptionScores:{i1:{intent:9,execution:8,quality:8,consistency:8,notes:"Sends videos consistently. Customers respond positively."},i2:{intent:9,execution:8,quality:8,consistency:8,notes:"Follows 10-step reliably. Needs assessment is genuinely consultative."},i3:{intent:8,execution:8,quality:8,consistency:8,notes:"Present, engaged, contributes ideas. Sets tone for the team."},i4:{intent:9,execution:9,quality:8,consistency:8,notes:"Executes T.O. protocol naturally. Makes the handoff seamless."}},problems:[{id:"pb13",title:"Appt show rate 58% vs 70% target",severity:"medium",description:"Strong appointment numbers but losing customers before they walk in.",solutions:[{id:"s28",title:"Video confirmation text after every appt",effort:"Low",impact:"High"}],actionItems:[{id:"a38",text:"Review last 10 no-shows",done:true},{id:"a39",text:"Create video confirmation template",done:false}],progress:40,outcome:""}]},
+      { id:"p9",name:"Alicia Grant",role:"Salesperson",layer:1,disc:{D:36,I:66,S:80,C:54},execution:{adoption:72,coaching:84,compliance:76,followThrough:70,adaptability:74,selfDirection:58},kpis:{units:11,frontGross:2700,csi:89,closeRate:23,testDrives:18,appts:13},adoptionScores:{i1:{intent:8,execution:7,quality:6,consistency:6,notes:"Sends videos but quality varies. Good intent, needs coaching on presentation."},i2:{intent:8,execution:7,quality:7,consistency:7,notes:"Follows process well. Best at building rapport in the meet/greet phase."},i3:{intent:7,execution:7,quality:7,consistency:7,notes:"Consistent attendee. Engages but rarely contributes aloud."},i4:{intent:7,execution:6,quality:6,consistency:6,notes:"Attempts T.O. but execution is passive. Needs more urgency in handoff."}},problems:[{id:"pb14",title:"Test drive conversion — 40% of ups not driving",severity:"medium",description:"Not creating urgency around the test drive experience.",solutions:[{id:"s30",title:"'Feel the difference' walk-around before test drive",effort:"Low",impact:"High"}],actionItems:[{id:"a40",text:"Practice walk-around on 3 cars this week",done:false},{id:"a41",text:"Review best practices with Keisha",done:false}],progress:10,outcome:""}]}
+    ]
+  };
+}
+
+// ── Reusable Components ────────────────────────────────────
+function Lbl({ children }) {
+  return <div className="text-[9px] tracking-[2.5px] text-zinc-600 font-extrabold mb-2 uppercase">{children}</div>;
+}
+
+function Badge({ label, color, flag }) {
+  const colors = {
+    emerald: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+    green: 'bg-green-500/15 text-green-400 border-green-500/30',
+    amber: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+    orange: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+    red: 'bg-red-500/15 text-red-400 border-red-500/30',
+    yellow: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
+    blue: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+    zinc: 'bg-zinc-700/20 text-zinc-400 border-zinc-600/30',
+  };
+  return <span className={`text-[9px] font-extrabold tracking-wide px-2 py-0.5 rounded border ${colors[color] || colors.zinc}`}>{label}</span>;
+}
+
+function Card({ children, className = '' }) {
+  return <div className={`bg-white/[0.025] border border-white/[0.08] rounded-xl overflow-hidden ${className}`}>{children}</div>;
+}
+
+function Num({ children, className = '' }) {
+  return <span className={`font-condensed font-black leading-none ${className}`}>{children}</span>;
+}
+
+// ── DISC Panel ─────────────────────────────────────────────
+function DiscPanel({ disc, accentColor }) {
+  const maxK = Object.entries(disc).sort((a, b) => b[1] - a[1])[0][0];
+  const quads = [{ k: 'D', label: 'DOMINANT' }, { k: 'I', label: 'INFLUENCE' }, { k: 'S', label: 'STEADINESS' }, { k: 'C', label: 'COMPLIANCE' }];
+  return (
+    <div>
+      <Lbl>DISC Profile</Lbl>
+      <div className="grid grid-cols-2 gap-1.5">
+        {quads.map(q => {
+          const dom = q.k === maxK;
+          const v = disc[q.k];
+          return (
+            <div key={q.k} className={`p-2.5 rounded-lg border ${dom ? 'border-white/10 bg-white/[0.04]' : 'border-white/[0.04] bg-white/[0.015]'}`}>
+              <div className="flex justify-between items-baseline mb-1">
+                <Num className={`text-[22px] ${dom ? '' : 'text-zinc-700'}`} style={dom ? { color: accentColor } : undefined}>{q.k}</Num>
+                <Num className={`text-[13px] ${dom ? '' : 'text-zinc-600'}`} style={dom ? { color: accentColor } : undefined}>{v}</Num>
+              </div>
+              <div className={`text-[8px] tracking-[1px] font-bold ${dom ? 'text-zinc-400' : 'text-zinc-700'}`}>{q.label}</div>
+              <div className="mt-1.5 h-0.5 bg-white/[0.06] rounded-full">
+                <div className="h-full rounded-full transition-all" style={{ width: `${v}%`, background: dom ? accentColor : '#1a1a2a' }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── Exec Panel ─────────────────────────────────────────────
+function ExecPanel({ execution }) {
+  const avg = Math.round(Object.values(execution).reduce((s, v) => s + v, 0) / 6);
+  return (
+    <div>
+      <div className="flex justify-between items-baseline mb-2">
+        <Lbl>Execution Analysis</Lbl>
+        <Num className={`text-[13px] ${scoreColor(avg / 10)}`}>{avg}/100</Num>
+      </div>
+      <div className="space-y-2.5">
+        {EXEC_DIMS.map(m => {
+          const v = execution[m.key] || 0;
+          return (
+            <div key={m.key}>
+              <div className="flex justify-between mb-1">
+                <span className="text-[10px] text-zinc-500 font-semibold">{m.label}</span>
+                <Num className={`text-[11px] ${scoreColor(v / 10)}`}>{v}</Num>
+              </div>
+              <div className="flex gap-0.5">
+                {Array.from({ length: 10 }, (_, i) => (
+                  <div key={i} className="flex-1 h-1 rounded-sm" style={{ background: v > i * 10 ? scoreColorHex(v / 10) : 'rgba(255,255,255,0.06)' }} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── KPI Strip ──────────────────────────────────────────────
+function KpiStrip({ person, onUpdate, readOnly, trendKpis }) {
+  const defs = ROLE_KPIS[person.role] || [];
+  if (!defs.length) return null;
+  const kpis = person.kpis || {};
+  const [editing, setEditing] = useState(false);
+  const [local, setLocal] = useState(kpis);
+  const [showComment, setShowComment] = useState(null);
+
+  useEffect(() => { setLocal(person.kpis || {}); }, [person.kpis]);
+
+  return (
+    <div className="border-b border-white/[0.06] bg-black/15">
+      <div className={`grid`} style={{ gridTemplateColumns: `repeat(${defs.length}, 1fr)` }}>
+        {defs.map((d, i) => {
+          const v = editing ? local[d.key] : kpis[d.key];
+          const comment = editing ? (local[d.key + '_comment'] || '') : (kpis[d.key + '_comment'] || '');
+          const ratio = kpiRatio(v, d.target, d.key);
+          const pct = Math.min(ratio * 100, 100);
+          const prevV = trendKpis?.[d.key];
+          const hasTrend = v != null && prevV != null && v !== '' && prevV !== '';
+          const trendDelta = hasTrend ? Number(v) - Number(prevV) : null;
+          const isLower = LOWER_IS_BETTER.includes(d.key);
+          const trendGood = trendDelta !== null && trendDelta !== 0 ? (isLower ? trendDelta < 0 : trendDelta > 0) : null;
+          return (
+            <div key={d.key} className={`p-3 ${i < defs.length - 1 ? 'border-r border-white/[0.05]' : ''}`}>
+              <div className="text-[8px] tracking-[1.5px] text-zinc-600 font-extrabold mb-1.5">{d.label.toUpperCase()}</div>
+              {editing ? (
+                <>
+                  <input type="number" value={local[d.key] ?? ''} onChange={e => setLocal(p => ({ ...p, [d.key]: e.target.value === '' ? null : Number(e.target.value) }))}
+                    className="w-full bg-white/[0.06] border border-white/10 rounded px-1.5 py-0.5 text-lg font-condensed font-black text-white outline-none" />
+                  <input type="text" value={comment} placeholder="Comment..."
+                    onChange={e => setLocal(p => ({ ...p, [d.key + '_comment']: e.target.value }))}
+                    className="w-full mt-1 text-[8px] bg-white/[0.04] border border-white/[0.08] rounded px-1.5 py-0.5 text-zinc-400 outline-none placeholder-zinc-700" />
+                </>
+              ) : (
+                <div className="flex items-center gap-1">
+                  <Num className={`text-xl ${kpiColor(ratio)}`}>{fmtKpi(v, d)}</Num>
+                  {trendDelta !== null && trendDelta !== 0 && (
+                    <span className={`text-[9px] font-bold ${trendGood ? 'text-emerald-400' : 'text-red-400'}`}>
+                      {trendDelta > 0 ? '▲' : '▼'}
+                    </span>
+                  )}
+                  {comment && (
+                    <span className="text-[9px] cursor-pointer" onClick={() => setShowComment(showComment === d.key ? null : d.key)} title={comment}>💬</span>
+                  )}
+                </div>
+              )}
+              {!editing && showComment === d.key && comment && (
+                <div className="text-[9px] text-zinc-500 italic mt-1 leading-tight">{comment}</div>
+              )}
+              <div className="comment-inline text-[9px] text-zinc-600 italic mt-1 leading-tight hidden">{comment}</div>
+              <div className="h-0.5 bg-white/[0.06] rounded-full mt-1.5">
+                <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: scoreColorHex(ratio >= 1 ? 10 : ratio >= 0.9 ? 7 : ratio >= 0.75 ? 5 : 2) }} />
+              </div>
+              <div className="text-[8px] text-zinc-700 mt-1">tgt {fmtKpi(d.target, d)}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="px-3 py-1.5 border-t border-white/[0.04] flex justify-end no-print">
+        {editing ? (
+          <div className="flex gap-2">
+            <button onClick={() => { onUpdate({ ...person, kpis: local }); setEditing(false); }} className="text-[9px] font-extrabold tracking-wider text-emerald-400 hover:text-emerald-300">SAVE</button>
+            <button onClick={() => { setLocal(kpis); setEditing(false); }} className="text-[9px] font-extrabold tracking-wider text-zinc-500 hover:text-zinc-400">CANCEL</button>
+          </div>
+        ) : (
+          !readOnly && <button onClick={() => setEditing(true)} className="text-[9px] font-extrabold tracking-wider text-zinc-600 hover:text-zinc-400">EDIT KPIs</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Initiative Panel ───────────────────────────────────────
+const INIT_DIMS = [
+  { key: 'intent', label: 'Intent', sub: 'Understands & attempts' },
+  { key: 'execution', label: 'Execution', sub: 'Follows the process' },
+  { key: 'quality', label: 'Quality', sub: 'Done correctly' },
+  { key: 'consistency', label: 'Consistency', sub: 'Done regularly' },
+];
+
+function InitiativePanel({ initiative, scores, layer, onUpdate, readOnly, trendData, onToggleMilestone }) {
+  const s = scores || { intent: 0, execution: 0, quality: 0, consistency: 0, notes: '', comments: {} };
+  const hasScores = s.intent || s.execution || s.quality || s.consistency;
+  const avg = hasScores ? ((s.intent + s.execution + s.quality + s.consistency) / 4).toFixed(1) : '—';
+  const diagnosis = hasScores ? diagnose(s) : null;
+  const [editing, setEditing] = useState(false);
+  const [local, setLocal] = useState(s);
+  const layerVerb = { 1: 'Is performing', 2: 'Is enforcing', 3: 'Is championing' }[layer] || 'Is adopting';
+
+  useEffect(() => { setLocal(scores || { intent: 0, execution: 0, quality: 0, consistency: 0, notes: '', comments: {} }); }, [scores]);
+
+  function save() { onUpdate({ ...local }); setEditing(false); }
+
+  return (
+    <Card className="mb-3">
+      {/* Header */}
+      <div className="px-4 py-3 bg-black/25 border-b border-white/[0.06] flex items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="text-[13px] font-condensed font-extrabold text-zinc-200 tracking-wide">{initiative.name}</div>
+          <div className="text-[10px] text-zinc-600 mt-0.5">{layerVerb} this initiative</div>
+        </div>
+        <div className={`text-center px-3.5 py-1.5 rounded-md border ${diagnosis ? `border-white/[0.06]` : 'border-white/[0.06]'}`}
+          style={diagnosis ? { background: `${diagnosis.hex}14`, borderColor: `${diagnosis.hex}33` } : {}}>
+          <div className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold">AVG</div>
+          <Num className="text-[22px]" style={{ color: diagnosis ? diagnosis.hex : '#444' }}>{avg}</Num>
+        </div>
+        <Badge label={initiative.status.toUpperCase()} color={initiative.status === 'active' ? 'emerald' : 'amber'} />
+      </div>
+
+      {/* Diagnosis Row */}
+      {diagnosis && (
+        <div className="px-4 py-2 border-b border-white/[0.05] flex items-center gap-2.5" style={{ background: `${diagnosis.hex}0C` }}>
+          <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: diagnosis.hex, boxShadow: `0 0 6px ${diagnosis.hex}` }} />
+          <span className="text-[11px] font-condensed font-extrabold tracking-wide" style={{ color: diagnosis.hex }}>{diagnosis.label}</span>
+          <span className="text-[11px] text-zinc-600 flex-1">— {diagnosis.desc}</span>
+          {diagnosis.flag && <span className="text-[9px] font-extrabold tracking-wider text-red-400 bg-red-500/10 px-2 py-0.5 rounded">FLAG</span>}
+        </div>
+      )}
+
+      {/* Score Grid */}
+      <div className="grid grid-cols-4 border-b border-white/[0.05]">
+        {INIT_DIMS.map((d, i) => {
+          const v = editing ? local[d.key] : s[d.key];
+          const comment = editing ? (local.comments?.[d.key] || '') : (s.comments?.[d.key] || '');
+          const prev = trendData?.[d.key];
+          const delta = (v && prev != null) ? v - prev : null;
+          return (
+            <div key={d.key} className={`p-3.5 text-center ${i < 3 ? 'border-r border-white/[0.05]' : ''}`}>
+              <div className="text-[8px] text-zinc-600 tracking-[2px] font-extrabold mb-1.5">{d.label.toUpperCase()}</div>
+              {editing ? (
+                <>
+                  <input type="number" min="0" max="10" value={v}
+                    onChange={e => setLocal(p => ({ ...p, [d.key]: Math.max(0, Math.min(10, Number(e.target.value))) }))}
+                    className="w-14 text-center text-[22px] font-condensed font-black bg-white/[0.06] border border-white/10 rounded-md text-white outline-none py-1" />
+                  <input type="text" value={comment} placeholder="Comment..."
+                    onChange={e => setLocal(p => ({ ...p, comments: { ...(p.comments || {}), [d.key]: e.target.value } }))}
+                    className="w-full mt-1.5 text-[9px] bg-white/[0.04] border border-white/[0.08] rounded px-1.5 py-1 text-zinc-400 outline-none placeholder-zinc-700" />
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-center gap-1">
+                    <Num className={`text-[28px] ${v ? scoreColor(v) : 'text-zinc-800'}`}>{v || '—'}</Num>
+                    {delta !== null && delta !== 0 && (
+                      <span className={`text-[10px] font-bold ${delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {delta > 0 ? '▲' : '▼'}{Math.abs(delta)}
+                      </span>
+                    )}
+                    {delta === 0 && <span className="text-[10px] text-zinc-600">—</span>}
+                  </div>
+                  {comment && <div className="comment-inline text-[9px] text-zinc-600 italic mt-1 leading-tight hidden print:block">{comment}</div>}
+                  {comment && <div className="text-[9px] text-zinc-600 italic mt-1 leading-tight print:hidden" title={comment}>💬</div>}
+                </>
+              )}
+              <div className="text-[9px] text-zinc-700 mt-1.5">{d.sub}</div>
+              <div className="h-0.5 bg-white/[0.06] rounded-full mt-2">
+                <div className="h-full rounded-full transition-all" style={{ width: `${(v || 0) * 10}%`, background: v ? scoreColorHex(v) : 'transparent' }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Notes / Edit */}
+      <div className="px-4 py-3">
+        {editing ? (
+          <>
+            <div className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold mb-1.5">CONSULTANT NOTES</div>
+            <textarea value={local.notes || ''} onChange={e => setLocal(p => ({ ...p, notes: e.target.value }))}
+              placeholder="Field observations, interview notes, behavior patterns observed..."
+              className="w-full min-h-[64px] bg-white/[0.03] border border-white/10 rounded-md text-zinc-300 text-xs p-2.5 resize-y leading-relaxed outline-none" />
+            <div className="flex gap-2 mt-2.5">
+              <button onClick={save} className="flex-1 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-md py-1.5 text-[10px] font-extrabold tracking-wider hover:bg-emerald-500/25">SAVE SCORES</button>
+              <button onClick={() => { setLocal(s); setEditing(false); }} className="bg-white/[0.05] border border-white/10 text-zinc-500 rounded-md py-1.5 px-4 text-[10px] font-extrabold hover:bg-white/[0.08]">CANCEL</button>
+            </div>
+          </>
+        ) : (
+          <div className="flex items-start gap-3">
+            <div className="flex-1">
+              {s.notes ? <p className="text-[11px] text-zinc-500 leading-relaxed italic">"{s.notes}"</p>
+                       : <p className="text-[11px] text-zinc-700 italic">No consultant notes recorded.</p>}
+              {/* Show dimension comments in review/read mode */}
+              {Object.entries(s.comments || {}).filter(([,v]) => v).length > 0 && (
+                <div className="mt-2 space-y-0.5">
+                  {INIT_DIMS.map(d => s.comments?.[d.key] ? (
+                    <div key={d.key} className="text-[9px] text-zinc-600">
+                      <span className="font-bold text-zinc-500">{d.label}:</span> {s.comments[d.key]}
+                    </div>
+                  ) : null)}
+                </div>
+              )}
+            </div>
+            {!readOnly && (
+              <button onClick={() => { setLocal(s); setEditing(true); }}
+                className="bg-white/[0.04] border border-white/10 text-zinc-500 rounded-md py-1 px-3 text-[9px] font-extrabold tracking-wider flex-shrink-0 hover:bg-white/[0.08] hover:text-zinc-300">SCORE</button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Milestone Checklist */}
+      {(initiative.outcomes || []).length > 0 && (
+        <div className="px-4 py-3 border-t border-white/[0.05] bg-black/10">
+          {(() => {
+            const outcomes = initiative.outcomes || [];
+            const doneCount = outcomes.filter(o => o.completed).length;
+            const pct = outcomes.length > 0 ? Math.round(doneCount / outcomes.length * 100) : 0;
+            return (
+              <>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold">MILESTONES</span>
+                  <span className="text-[10px] font-condensed font-bold text-zinc-500">{doneCount}/{outcomes.length} achieved</span>
+                </div>
+                <div className="h-1 bg-white/[0.06] rounded-full mb-2.5">
+                  <div className="h-full rounded-full bg-emerald-500/70 transition-all" style={{ width: `${pct}%` }} />
+                </div>
+                <div className="space-y-1">
+                  {outcomes.map(o => (
+                    <div key={o.id} className="flex items-center gap-2 py-1 cursor-pointer hover:bg-white/[0.02] rounded px-1"
+                      onClick={() => onToggleMilestone && onToggleMilestone(initiative.id, o.id)}>
+                      <div className={`w-3.5 h-3.5 rounded flex-shrink-0 border-2 flex items-center justify-center ${o.completed ? 'border-emerald-500 bg-emerald-500' : 'border-zinc-700'}`}>
+                        {o.completed && <span className="text-[7px] font-black text-black">✓</span>}
+                      </div>
+                      <span className={`text-[10px] flex-1 ${o.completed ? 'text-zinc-600 line-through' : 'text-zinc-400'}`}>{o.text}</span>
+                      {o.targetDate && <span className="text-[9px] text-zinc-700 flex-shrink-0">{o.targetDate}</span>}
+                    </div>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── Issue Card ─────────────────────────────────────────────
+function IssueCard({ problem, onUpdate }) {
+  const [open, setOpen] = useState(false);
+  const sev = SEVERITY_CONFIG[problem.severity] || SEVERITY_CONFIG.medium;
+  const done = (problem.actionItems || []).filter(a => a.done).length;
+  const total = (problem.actionItems || []).length;
+
+  return (
+    <div className={`border border-white/[0.06] rounded-lg mb-2 overflow-hidden`} style={{ borderLeftWidth: 3, borderLeftColor: sev.dot === 'bg-red-500' ? '#ef4444' : sev.dot === 'bg-orange-500' ? '#f97316' : sev.dot === 'bg-amber-500' ? '#f59e0b' : '#34d399' }}>
+      <div onClick={() => setOpen(!open)} className="px-3.5 py-2.5 cursor-pointer flex items-center gap-2.5 hover:bg-white/[0.02]">
+        <span className={`text-[8px] font-black tracking-[2px] px-2 py-0.5 rounded ${sev.bg} ${sev.text} border ${sev.border}`}>{sev.label}</span>
+        <span className="flex-1 text-[13px] font-condensed font-bold text-zinc-200 tracking-wide">{problem.title}</span>
+        <span className="text-[10px] text-zinc-600">{done}/{total}</span>
+        <span className="text-zinc-600 text-[9px]">{open ? '▲' : '▼'}</span>
+      </div>
+      {open && (
+        <div className="px-3.5 pb-3.5 border-t border-white/[0.05]">
+          <p className="text-zinc-500 text-xs my-3 leading-relaxed">{problem.description}</p>
+
+          {/* Solutions */}
+          {(problem.solutions || []).map(sol => (
+            <div key={sol.id} className="flex items-center gap-2 bg-white/[0.02] rounded-md p-2 mb-1.5">
+              <div className="w-1 h-1 rounded-full bg-zinc-500 flex-shrink-0" />
+              <span className="flex-1 text-xs text-zinc-400">{sol.title}</span>
+              {sol.effort && <Badge label={`effort: ${sol.effort}`} color={sol.effort === 'Low' ? 'emerald' : sol.effort === 'Medium' ? 'amber' : 'orange'} />}
+              {sol.impact && <Badge label={`impact: ${sol.impact}`} color={sol.impact === 'High' ? 'emerald' : sol.impact === 'Medium' ? 'amber' : 'zinc'} />}
+            </div>
+          ))}
+
+          {/* Action Items */}
+          <div className="mt-3 space-y-0.5">
+            {(problem.actionItems || []).map(a => (
+              <div key={a.id} onClick={() => onUpdate({ ...problem, actionItems: problem.actionItems.map(x => x.id === a.id ? { ...x, done: !x.done } : x) })}
+                className="flex items-center gap-2.5 py-1.5 cursor-pointer border-b border-white/[0.03] last:border-0">
+                <div className={`w-4 h-4 rounded flex-shrink-0 border-2 flex items-center justify-center ${a.done ? 'border-emerald-500 bg-emerald-500' : 'border-zinc-700'}`}>
+                  {a.done && <span className="text-[8px] font-black text-black">✓</span>}
+                </div>
+                <span className={`text-xs ${a.done ? 'text-zinc-600 line-through' : 'text-zinc-300'} leading-relaxed`}>{a.text}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Progress */}
+          <div className="mt-3">
+            <div className="flex justify-between mb-1">
+              <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold">PROGRESS</span>
+              <Num className="text-[11px] text-emerald-400">{problem.progress}%</Num>
+            </div>
+            <div className="h-1 bg-white/[0.07] rounded-full">
+              <div className="h-full rounded-full bg-gradient-to-r from-emerald-500/60 to-emerald-500 transition-all" style={{ width: `${problem.progress}%` }} />
+            </div>
+            <input type="range" min="0" max="100" value={problem.progress}
+              onChange={e => onUpdate({ ...problem, progress: Number(e.target.value) })}
+              className="w-full mt-2" />
+          </div>
+
+          {/* Outcome */}
+          <div className="mt-3">
+            <div className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold mb-1.5">OUTCOME / RESULTS</div>
+            <textarea value={problem.outcome || ''} onChange={e => onUpdate({ ...problem, outcome: e.target.value })}
+              placeholder="Document actual results — numbers, dates, what changed..."
+              className="w-full min-h-[56px] bg-white/[0.03] border border-white/[0.07] rounded-md text-zinc-300 text-xs p-2.5 resize-y leading-relaxed outline-none" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Baseball Card (full) ───────────────────────────────────
+function BaseballCard({ person, org, setOrg, readOnly }) {
+  if (!person) return <div className="text-zinc-700 text-center mt-20 text-sm">Select a team member from the sidebar.</div>;
+
+  const layer = person.layer || roleToLayer(person.role);
+  const layerColor = LAYER_COLORS[layer];
+  const archetype = getArchetype(person.disc);
+  const ahi = calcAHI(person, org.initiatives || []);
+  const execIndex = calcExecIndex(person);
+  const critCount = (person.problems || []).filter(p => p.severity === 'critical').length;
+  const avgProgress = person.problems?.length ? Math.round(person.problems.reduce((s, p) => s + p.progress, 0) / person.problems.length) : 0;
+  const assignedInits = (org.initiatives || []).filter(i => (i.assignedPeople || []).includes(person.id));
+  const scoredCount = assignedInits.filter(i => { const sc = person.adoptionScores?.[i.id]; return sc && (sc.intent || sc.execution || sc.quality || sc.consistency); }).length;
+  const initials = person.name ? person.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : '??';
+  const biggestGap = findBiggestGap(person, org.initiatives || [], org.people || []);
+
+  // Trend data from last approved week
+  const lastWeek = (org.weeklyHistory || []).length > 0 ? org.weeklyHistory[org.weeklyHistory.length - 1] : null;
+  const prevPerson = lastWeek ? (lastWeek.snapshot.people || []).find(p => p.id === person.id) : null;
+  const prevAhi = prevPerson ? calcAHI(prevPerson, lastWeek.snapshot.initiatives || []) : null;
+  const ahiDelta = (ahi !== null && prevAhi !== null) ? ahi - prevAhi : null;
+
+  function updatePerson(updates) {
+    setOrg(prev => ({
+      ...prev,
+      people: prev.people.map(p => p.id === person.id ? { ...p, ...updates } : p)
+    }));
+  }
+  function updateProblem(updated) {
+    updatePerson({ problems: person.problems.map(p => p.id === updated.id ? updated : p) });
+  }
+  function updateAdoption(initId, newScores) {
+    updatePerson({ adoptionScores: { ...person.adoptionScores, [initId]: newScores } });
+  }
+  function toggleMilestone(initId, outcomeId) {
+    setOrg(prev => ({
+      ...prev,
+      initiatives: prev.initiatives.map(i => i.id !== initId ? i : {
+        ...i,
+        outcomes: (i.outcomes || []).map(o => o.id !== outcomeId ? o : {
+          ...o, completed: !o.completed, completedAt: !o.completed ? new Date().toISOString() : null
+        })
+      })
+    }));
+  }
+
+  function handlePrint() {
+    window.print();
+  }
+
+  return (
+    <div className="print-card">
+      {/* Print-only header */}
+      <div className="print-header hidden print-show" style={{ display: 'none' }}>
+        <div className="print-logo">NEXT CONSULTING</div>
+        <div className="print-meta">
+          <div>{org.name || 'Initiative Adoption Scorecard'}</div>
+          <div>{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+          {org.currentWeek && <div>Week: {org.currentWeek.label}</div>}
+        </div>
+      </div>
+      <Card>
+        {/* Identity Header */}
+        <div className="p-5 border-b border-white/[0.05]" style={{ background: `linear-gradient(130deg, ${layerColor}18 0%, transparent 55%)` }}>
+          <div className="flex items-start gap-5">
+            {/* Avatar */}
+            <div className="w-16 h-16 rounded-full flex-shrink-0 flex items-center justify-center text-lg font-condensed font-black tracking-wider"
+              style={{ background: `radial-gradient(circle at 35% 35%, ${layerColor}, ${layerColor}55)`, color: '#000', boxShadow: `0 0 32px ${layerColor}44` }}>
+              {initials}
+            </div>
+            {/* Name + badges */}
+            <div className="flex-1 min-w-0">
+              <Num className="text-[30px] text-zinc-100 tracking-wider">{person.name || '(unnamed)'}</Num>
+              <div className="flex items-center gap-2 mt-2 flex-wrap">
+                <span className="text-[10px] font-extrabold tracking-wider px-2.5 py-0.5 rounded" style={{ color: layerColor, background: `${layerColor}18`, border: `1px solid ${layerColor}44` }}>
+                  {person.role.toUpperCase()}
+                </span>
+                <span className="text-[10px] font-extrabold tracking-wider px-2.5 py-0.5 rounded" style={{ color: layerColor, background: `${layerColor}15`, border: `1px solid ${layerColor}33` }}>
+                  L{layer} · {LAYER_NAMES[layer].toUpperCase()}
+                </span>
+              </div>
+            </div>
+            {/* Headline stats */}
+            <div className="grid grid-cols-4 gap-5 flex-shrink-0">
+              {[
+                { v: ahi !== null ? ahi : '—', l: 'ADOPT\nHEALTH', c: ahi !== null ? scoreColorHex(ahi / 10) : '#444', delta: ahiDelta },
+                { v: execIndex || '—', l: 'EXEC\nINDEX', c: execIndex ? scoreColorHex(execIndex / 10) : '#444' },
+                { v: critCount, l: 'CRITICAL\nISSUES', c: critCount > 0 ? '#f87171' : '#555' },
+                { v: avgProgress + '%', l: 'ISSUE\nPROGRESS', c: layerColor },
+              ].map(st => (
+                <div key={st.l} className="text-center">
+                  <div className="flex items-center justify-center gap-1">
+                    <Num className="text-[26px]" style={{ color: st.c }}>{st.v}</Num>
+                    {st.delta != null && st.delta !== 0 && (
+                      <span className={`text-[10px] font-bold ${st.delta > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {st.delta > 0 ? '▲' : '▼'}{Math.abs(st.delta)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[7.5px] text-zinc-600 tracking-[1.2px] font-extrabold mt-1 whitespace-pre-line leading-[1.4]">{st.l}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          {/* Archetype bar */}
+          <div className="mt-4 px-3.5 py-2.5 bg-black/25 rounded-lg border border-white/[0.06] flex items-center gap-3">
+            <Num className="text-[16px] tracking-wider whitespace-nowrap" style={{ color: layerColor }}>{archetype.label}</Num>
+            <div className="w-px h-5 bg-white/10 flex-shrink-0" />
+            <span className="text-[11px] text-zinc-500 leading-relaxed">{archetype.desc}</span>
+          </div>
+          {/* Biggest Gap Callout */}
+          {biggestGap && (
+            <div className="mt-2.5 px-3.5 py-2.5 rounded-lg border flex items-start gap-3" style={{ background: `${biggestGap.diag.hex}0C`, borderColor: `${biggestGap.diag.hex}33` }}>
+              <div className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: biggestGap.diag.hex, boxShadow: `0 0 6px ${biggestGap.diag.hex}` }} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-extrabold tracking-[2px] text-zinc-500">CRITICAL GAP</span>
+                  <span className="text-[9px] font-extrabold tracking-wider px-1.5 py-0.5 rounded" style={{ color: biggestGap.diag.hex, background: `${biggestGap.diag.hex}18` }}>{biggestGap.diag.label}</span>
+                </div>
+                <div className="text-[12px] text-zinc-300 mt-1 leading-relaxed">
+                  <span className="font-condensed font-bold tracking-wide">{biggestGap.init.name}</span>
+                  <span className="text-zinc-500"> — avg {biggestGap.avg.toFixed(1)}/10. </span>
+                  <span className="text-zinc-500">{biggestGap.diag.desc}</span>
+                </div>
+                {biggestGap.managerContext && (
+                  <div className="text-[11px] text-orange-400/80 mt-1">
+                    {biggestGap.managerContext.layerName} layer also scores {biggestGap.managerContext.avg}/10 here — enforcement is weak.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* DISC + Exec row */}
+        <div className="grid grid-cols-[230px_1fr] border-b border-white/[0.06] bg-black/20">
+          <div className="p-4 border-r border-white/[0.05]">
+            <DiscPanel disc={person.disc} accentColor={layerColor} />
+          </div>
+          <div className="p-5">
+            <ExecPanel execution={person.execution} />
+          </div>
+        </div>
+
+        {/* KPIs */}
+        <KpiStrip person={person} onUpdate={(updated) => updatePerson(updated)} readOnly={readOnly} trendKpis={prevPerson?.kpis} />
+
+        {/* Initiative Scorecards */}
+        <div className="p-5 border-b border-white/[0.06]">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="flex-1">
+              <Lbl>Initiative Adoption Scorecard</Lbl>
+              <div className="text-[10px] text-zinc-600 -mt-1">Consultant-scored · {scoredCount}/{assignedInits.length} evaluated · Scores 1–10 per dimension</div>
+            </div>
+            <span className="text-[9px] font-extrabold tracking-[1.5px] px-3 py-1 rounded" style={{ color: layerColor, background: `${layerColor}15`, border: `1px solid ${layerColor}33` }}>
+              {LAYER_NAMES[layer].toUpperCase()} LAYER
+            </span>
+          </div>
+          {assignedInits.length === 0 && <div className="text-zinc-700 text-xs py-4 text-center">Not assigned to any initiatives.</div>}
+          {assignedInits.map(init => {
+            const prevScores = prevPerson?.adoptionScores?.[init.id];
+            return (
+              <InitiativePanel key={init.id} initiative={init} scores={person.adoptionScores?.[init.id]} layer={layer}
+                onUpdate={sc => updateAdoption(init.id, sc)} readOnly={readOnly}
+                onToggleMilestone={!readOnly ? toggleMilestone : undefined}
+                trendData={prevScores ? { intent: prevScores.intent, execution: prevScores.execution, quality: prevScores.quality, consistency: prevScores.consistency } : null} />
+            );
+          })}
+        </div>
+
+        {/* Issues */}
+        <div className="p-5 print-expand">
+          <Lbl>Active Issues & Development Areas ({(person.problems || []).length})</Lbl>
+          {(!person.problems || person.problems.length === 0) && <div className="text-zinc-700 text-xs py-5 text-center">No issues logged.</div>}
+          {(person.problems || []).map(pb => (
+            <IssueCard key={pb.id} problem={pb} onUpdate={updateProblem} />
+          ))}
+        </div>
+
+        {/* Download Report Button */}
+        {!readOnly && (
+          <div className="px-5 py-3 border-t border-white/[0.05] flex justify-end no-print">
+            <button onClick={handlePrint}
+              className="bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-md px-4 py-2 text-[10px] font-extrabold tracking-wider hover:bg-amber-500/20">
+              📄 DOWNLOAD REPORT
+            </button>
+          </div>
+        )}
+      </Card>
+      {/* Print-only footer */}
+      <div className="print-footer hidden print-show" style={{ display: 'none' }}>
+        Generated by Next Consulting Initiative Adoption Scorecard — {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+      </div>
+    </div>
+  );
+}
+
+// ── Sidebar ────────────────────────────────────────────────
+function Sidebar({ org, selectedPerson, onSelectPerson, onSelectView, activeView, searchTerm, onSearchChange, onSelectInitiative, selectedInitiative }) {
+  const grouped = useMemo(() => {
+    const g = { 3: [], 2: [], 1: [] };
+    (org.people || []).forEach(p => {
+      const l = p.layer || roleToLayer(p.role);
+      if (g[l]) g[l].push(p);
+    });
+    return g;
+  }, [org.people]);
+
+  const filter = (people) => {
+    if (!searchTerm) return people;
+    const s = searchTerm.toLowerCase();
+    return people.filter(p => p.name.toLowerCase().includes(s) || p.role.toLowerCase().includes(s));
+  };
+
+  const totalIssues = (org.people || []).reduce((s, p) => s + (p.problems || []).length, 0);
+  const critIssues = (org.people || []).reduce((s, p) => s + (p.problems || []).filter(x => x.severity === 'critical').length, 0);
+
+  return (
+    <aside className="w-[290px] flex-shrink-0 bg-[#090B11] border-r border-white/[0.06] flex flex-col h-full no-print">
+      {/* Org header */}
+      <div className="px-4 pt-5 pb-4 border-b border-white/[0.06]">
+        <div className="text-[10px] tracking-[3px] text-amber-500 font-extrabold mb-1">NEXT CONSULTING</div>
+        <Num className="text-[22px] text-white tracking-wider">{org.name || 'Scorecard'}</Num>
+        <div className="flex gap-5 mt-3">
+          {[
+            { v: (org.people || []).length, l: 'STAFF' },
+            { v: totalIssues, l: 'ISSUES' },
+            { v: critIssues, l: 'CRITICAL', alert: critIssues > 0 },
+          ].map(s => (
+            <div key={s.l}>
+              <Num className={`text-[18px] ${s.alert ? 'text-red-400' : 'text-amber-500'}`}>{s.v}</Num>
+              <div className="text-[10px] text-zinc-600 tracking-[1.5px] font-extrabold">{s.l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Layer legend */}
+      <div className="px-4 py-2.5 border-b border-white/[0.05]">
+        {[3, 2, 1].map(l => (
+          <div key={l} className="flex items-center gap-2 mb-1.5">
+            <div className="w-2.5 h-2.5 rounded-sm flex-shrink-0" style={{ background: LAYER_COLORS[l] }} />
+            <span className="text-[11px] font-bold tracking-wide" style={{ color: LAYER_COLORS[l] }}>{LAYER_NAMES[l]}</span>
+            <span className="text-[11px] text-zinc-600">— {LAYER_SUBS[l]}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Search */}
+      <div className="px-4 py-2.5 border-b border-white/[0.05]">
+        <input type="text" placeholder="Search people..." value={searchTerm} onChange={e => onSearchChange(e.target.value)}
+          className="w-full bg-white/[0.04] border border-white/[0.08] rounded-md px-3 py-2 text-sm text-zinc-300 outline-none focus:border-amber-500/40" />
+      </div>
+
+      {/* Scrollable: People + Initiatives + Week */}
+      <div className="flex-1 overflow-y-auto py-1.5">
+        {/* People tree */}
+        <div className="text-[10px] text-zinc-700 tracking-[2px] font-extrabold px-4 py-1.5">TEAM · A=ADOPT · E=EXEC</div>
+        {[3, 2, 1].map(layer => {
+          const people = filter(grouped[layer]);
+          return people.map(p => {
+            const isSel = selectedPerson === p.id;
+            const ahi = calcAHI(p, org.initiatives || []);
+            const ei = calcExecIndex(p);
+            const hasCrit = (p.problems || []).some(x => x.severity === 'critical');
+            const initials = p.name ? p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : '??';
+            return (
+              <div key={p.id} onClick={() => { onSelectPerson(p.id); onSelectView('card'); }}
+                className={`flex items-center gap-2.5 px-4 py-2 cursor-pointer transition-colors ${isSel ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'}`}
+                style={isSel ? { borderLeft: `3px solid ${LAYER_COLORS[layer]}` } : { borderLeft: '3px solid transparent' }}>
+                <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-condensed font-bold"
+                  style={{ background: `${LAYER_COLORS[layer]}22`, border: `1px solid ${LAYER_COLORS[layer]}44`, color: LAYER_COLORS[layer] }}>
+                  {initials}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className={`text-[13px] font-semibold truncate ${isSel ? 'text-white' : 'text-zinc-400'}`}>{p.name || '(unnamed)'}</div>
+                  <div className="text-[10px] font-bold tracking-wide" style={{ color: LAYER_COLORS[layer] }}>{p.role}</div>
+                </div>
+                <div className="flex flex-col items-end gap-0.5 flex-shrink-0">
+                  {ahi !== null && <Num className={`text-[12px] ${scoreColor(ahi / 10)}`}>A{ahi}</Num>}
+                  {ei !== null && <span className="text-[11px] font-condensed font-bold text-zinc-600">E{ei}</span>}
+                </div>
+                {(p.problems || []).length > 0 && (
+                  <div className={`text-[11px] font-black rounded-full px-1.5 py-0.5 ${hasCrit ? 'bg-red-500/20 text-red-400' : 'bg-white/[0.06] text-zinc-600'}`}>
+                    {p.problems.length}
+                  </div>
+                )}
+              </div>
+            );
+          });
+        })}
+
+        {/* Initiatives */}
+        <div className="px-4 py-3 border-t border-white/[0.05] mt-1">
+          <div className="text-[10px] text-zinc-600 tracking-[2px] font-extrabold mb-2.5">INITIATIVES</div>
+          {(org.initiatives || []).map(i => {
+            const isSel = selectedInitiative === i.id && activeView === 'initiative-detail';
+            const doneCount = (i.outcomes || []).filter(o => o.completed).length;
+            const totalCount = (i.outcomes || []).length;
+            return (
+              <div key={i.id} onClick={() => onSelectInitiative(i.id)}
+                className={`flex items-center gap-2.5 mb-1.5 cursor-pointer rounded px-2 py-1 transition-colors ${isSel ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'}`}
+                style={isSel ? { borderLeft: '3px solid #C9A84C' } : { borderLeft: '3px solid transparent' }}>
+                <div className={`w-2 h-2 rounded-full flex-shrink-0 ${i.status === 'active' ? 'bg-emerald-500' : i.status === 'completed' ? 'bg-blue-500' : 'bg-amber-500'}`} />
+                <span className={`text-[12px] truncate flex-1 ${isSel ? 'text-zinc-300' : 'text-zinc-500'}`}>{i.name}</span>
+                {totalCount > 0 && <span className="text-[10px] text-zinc-600 flex-shrink-0">{doneCount}/{totalCount}</span>}
+                {(i.assignedPeople || []).length > 0 && <span className="text-[11px] text-zinc-600 flex-shrink-0">{(i.assignedPeople || []).length}</span>}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Weekly Status */}
+        {org.currentWeek && (
+          <div className="px-4 py-2.5 border-t border-white/[0.05]">
+            <div className="text-[10px] text-zinc-600 tracking-[2px] font-extrabold mb-2">CURRENT WEEK</div>
+            <div className="flex items-center gap-2.5">
+              <span className="text-[12px] text-zinc-400 font-condensed font-bold">{org.currentWeek.label}</span>
+              <span className={`text-[10px] font-extrabold tracking-wider px-2 py-0.5 rounded ${
+                org.currentWeek.status === 'draft' ? 'bg-blue-500/15 text-blue-400 border border-blue-500/30' :
+                org.currentWeek.status === 'review' ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30' :
+                'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              }`}>{org.currentWeek.status.toUpperCase()}</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Nav buttons */}
+      <div className="p-3 border-t border-white/[0.06] space-y-2">
+        {[
+          { key: 'org-health', label: 'ORG ADOPTION HEALTH', color: '#C9A84C' },
+          { key: 'week-history', label: 'WEEK HISTORY', color: '#10b981' },
+          { key: 'initiatives', label: 'MANAGE INITIATIVES', color: '#8B5CF6' },
+          { key: 'people', label: 'MANAGE PEOPLE', color: '#4C9EFF' },
+          { key: 'settings', label: 'SETTINGS', color: '#666' },
+        ].map(v => (
+          <button key={v.key} onClick={() => onSelectView(v.key)}
+            className="w-full rounded-md py-2 text-[11px] font-extrabold tracking-[1.5px] transition-colors"
+            style={{
+              background: activeView === v.key ? `${v.color}20` : `${v.color}08`,
+              border: `1px solid ${activeView === v.key ? v.color + '50' : v.color + '20'}`,
+              color: v.color
+            }}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
+// ── Initiatives Manager ────────────────────────────────────
+function InitiativesView({ org, setOrg }) {
+  const [editId, setEditId] = useState(null);
+
+  function addInitiative() {
+    const init = defaultInitiative();
+    setOrg(prev => ({ ...prev, initiatives: [...prev.initiatives, init] }));
+    setEditId(init.id);
+  }
+
+  function updateInit(id, updates) {
+    setOrg(prev => ({ ...prev, initiatives: prev.initiatives.map(i => i.id === id ? { ...i, ...updates } : i) }));
+  }
+
+  function removeInit(id) {
+    if (!confirm('Delete this initiative?')) return;
+    setOrg(prev => ({ ...prev, initiatives: prev.initiatives.filter(i => i.id !== id) }));
+  }
+
+  function addOutcome(initId) {
+    setOrg(prev => ({
+      ...prev,
+      initiatives: prev.initiatives.map(i => i.id !== initId ? i : {
+        ...i, outcomes: [...(i.outcomes || []), { id: genId(), text: '', targetDate: '', completed: false, completedAt: null }]
+      })
+    }));
+  }
+
+  function updateOutcome(initId, outcomeId, updates) {
+    setOrg(prev => ({
+      ...prev,
+      initiatives: prev.initiatives.map(i => i.id !== initId ? i : {
+        ...i, outcomes: (i.outcomes || []).map(o => o.id === outcomeId ? { ...o, ...updates } : o)
+      })
+    }));
+  }
+
+  function removeOutcome(initId, outcomeId) {
+    setOrg(prev => ({
+      ...prev,
+      initiatives: prev.initiatives.map(i => i.id !== initId ? i : {
+        ...i, outcomes: (i.outcomes || []).filter(o => o.id !== outcomeId)
+      })
+    }));
+  }
+
+  function toggleAssign(initId, personId) {
+    setOrg(prev => ({
+      ...prev,
+      initiatives: prev.initiatives.map(i => {
+        if (i.id !== initId) return i;
+        const assigned = i.assignedPeople || [];
+        return { ...i, assignedPeople: assigned.includes(personId) ? assigned.filter(x => x !== personId) : [...assigned, personId] };
+      })
+    }));
+  }
+
+  const ta = "w-full bg-white/[0.06] border border-white/10 rounded px-3 py-1.5 text-sm text-white outline-none resize-y min-h-[60px]";
+  const inp = "w-full bg-white/[0.06] border border-white/10 rounded px-3 py-1.5 text-sm text-white outline-none";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <div>
+          <Num className="text-xl text-white tracking-wider">Initiatives</Num>
+          <div className="text-[10px] text-zinc-600 mt-1">Define initiatives with full documentation, outcomes, and people assignments.</div>
+        </div>
+        <button onClick={addInitiative} className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-md px-4 py-2 text-[10px] font-extrabold tracking-wider hover:bg-emerald-500/25">+ ADD INITIATIVE</button>
+      </div>
+      {(org.initiatives || []).length === 0 && <Card className="p-8 text-center"><p className="text-zinc-600 text-sm">No initiatives yet. Add one to get started.</p></Card>}
+      {(org.initiatives || []).map(init => (
+        <Card key={init.id}>
+          {editId === init.id ? (
+            <div>
+              {/* Name + Status */}
+              <div className="p-4 border-b border-white/[0.06] space-y-3">
+                <div className="grid grid-cols-[1fr_180px] gap-3">
+                  <label className="block">
+                    <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">NAME</span>
+                    <input value={init.name} onChange={e => updateInit(init.id, { name: e.target.value })} placeholder="e.g. CRM Adoption" className={inp} />
+                  </label>
+                  <label className="block">
+                    <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">STATUS</span>
+                    <select value={init.status} onChange={e => updateInit(init.id, { status: e.target.value })} className={inp}>
+                      <option value="active">Active</option><option value="monitoring">Monitoring</option><option value="paused">Paused</option><option value="completed">Completed</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              {/* Structured Sections */}
+              <div className="p-4 border-b border-white/[0.06] space-y-3">
+                <label className="block">
+                  <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">OVERVIEW</span>
+                  <textarea value={init.overview || ''} onChange={e => updateInit(init.id, { overview: e.target.value })}
+                    placeholder="What is this initiative? Why does it matter?" className={ta} />
+                </label>
+                <label className="block">
+                  <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">EXPECTATIONS</span>
+                  <textarea value={init.expectations || ''} onChange={e => updateInit(init.id, { expectations: e.target.value })}
+                    placeholder="What is expected of participants? Behavioral standards, frequency, quality..." className={ta} />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">TIMELINE</span>
+                    <textarea value={init.timeline || ''} onChange={e => updateInit(init.id, { timeline: e.target.value })}
+                      placeholder="Rollout phases, milestones dates..." className={ta} />
+                  </label>
+                  <label className="block">
+                    <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">SUCCESS CRITERIA</span>
+                    <textarea value={init.successCriteria || ''} onChange={e => updateInit(init.id, { successCriteria: e.target.value })}
+                      placeholder="How we measure success. Metrics, thresholds..." className={ta} />
+                  </label>
+                </div>
+              </div>
+
+              {/* Expected Outcomes */}
+              <div className="p-4 border-b border-white/[0.06]">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold">EXPECTED OUTCOMES / MILESTONES</span>
+                  <button onClick={() => addOutcome(init.id)}
+                    className="text-[9px] font-extrabold tracking-wider text-emerald-400 hover:text-emerald-300">+ ADD OUTCOME</button>
+                </div>
+                {(init.outcomes || []).length === 0 && <div className="text-[10px] text-zinc-700 py-2">No outcomes defined yet.</div>}
+                <div className="space-y-2">
+                  {(init.outcomes || []).map(o => (
+                    <div key={o.id} className="flex items-center gap-2">
+                      <input type="checkbox" checked={o.completed}
+                        onChange={() => updateOutcome(init.id, o.id, { completed: !o.completed, completedAt: !o.completed ? new Date().toISOString() : null })}
+                        className="w-4 h-4 rounded border-zinc-700 bg-white/[0.06] flex-shrink-0 accent-emerald-500" />
+                      <input value={o.text} onChange={e => updateOutcome(init.id, o.id, { text: e.target.value })}
+                        placeholder="Outcome description..." className="flex-1 bg-white/[0.06] border border-white/10 rounded px-2 py-1 text-xs text-white outline-none" />
+                      <input type="date" value={o.targetDate || ''} onChange={e => updateOutcome(init.id, o.id, { targetDate: e.target.value })}
+                        className="bg-white/[0.06] border border-white/10 rounded px-2 py-1 text-xs text-zinc-400 outline-none" />
+                      <button onClick={() => removeOutcome(init.id, o.id)} className="text-zinc-700 hover:text-red-400 text-xs font-bold flex-shrink-0">×</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Assigned People */}
+              <div className="p-4 border-b border-white/[0.06]">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold">ASSIGNED PEOPLE</span>
+                  <span className="text-[10px] text-zinc-500 font-condensed font-bold">
+                    {(init.assignedPeople || []).length} of {(org.people || []).length} assigned
+                  </span>
+                </div>
+                {[3, 2, 1].map(layer => {
+                  const layerPeople = (org.people || []).filter(p => (p.layer || roleToLayer(p.role)) === layer);
+                  if (!layerPeople.length) return null;
+                  return (
+                    <div key={layer} className="mb-2">
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <div className="w-2 h-2 rounded-sm" style={{ background: LAYER_COLORS[layer] }} />
+                        <span className="text-[9px] font-extrabold tracking-[1.5px]" style={{ color: LAYER_COLORS[layer] }}>{LAYER_NAMES[layer].toUpperCase()}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 ml-3.5">
+                        {layerPeople.map(p => {
+                          const assigned = (init.assignedPeople || []).includes(p.id);
+                          return (
+                            <button key={p.id} onClick={() => toggleAssign(init.id, p.id)}
+                              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-semibold transition-colors ${
+                                assigned
+                                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                                  : 'bg-white/[0.02] border-white/[0.08] text-zinc-600 hover:bg-white/[0.05] hover:text-zinc-400'
+                              }`}>
+                              {assigned && <span className="text-[8px]">✓</span>}
+                              {p.name || '(unnamed)'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Actions */}
+              <div className="p-4 flex gap-2">
+                <button onClick={() => setEditId(null)} className="bg-white/[0.06] border border-white/10 text-zinc-300 rounded px-3 py-1.5 text-xs font-bold hover:bg-white/[0.1]">Done</button>
+                <button onClick={() => removeInit(init.id)} className="bg-red-500/10 border border-red-500/30 text-red-400 rounded px-3 py-1.5 text-xs font-bold hover:bg-red-500/20">Delete</button>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 cursor-pointer hover:bg-white/[0.02]" onClick={() => setEditId(init.id)}>
+              <div className="flex justify-between items-start">
+                <div className="flex-1 min-w-0">
+                  <Num className="text-[15px] text-zinc-200 tracking-wide">{init.name || '(untitled)'}</Num>
+                  {(init.overview || init.description) && <div className="text-[11px] text-zinc-600 mt-1 line-clamp-2">{init.overview || init.description}</div>}
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                  <span className="text-[9px] text-zinc-600">{(init.assignedPeople || []).length}p</span>
+                  {(init.outcomes || []).length > 0 && (
+                    <span className="text-[9px] text-zinc-600">
+                      {(init.outcomes || []).filter(o => o.completed).length}/{(init.outcomes || []).length}
+                    </span>
+                  )}
+                  <Badge label={init.status.toUpperCase()} color={init.status === 'active' ? 'emerald' : init.status === 'monitoring' ? 'amber' : init.status === 'completed' ? 'blue' : 'zinc'} />
+                </div>
+              </div>
+            </div>
+          )}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+// ── People Manager ─────────────────────────────────────────
+function PeopleView({ org, setOrg, onSelectPerson }) {
+  const [editId, setEditId] = useState(null);
+
+  function addPerson() {
+    const p = defaultPerson();
+    setOrg(prev => ({ ...prev, people: [...prev.people, p] }));
+    setEditId(p.id);
+  }
+
+  function updatePerson(id, updates) {
+    setOrg(prev => ({
+      ...prev,
+      people: prev.people.map(p => {
+        if (p.id !== id) return p;
+        const updated = { ...p, ...updates };
+        if (updates.role) {
+          updated.layer = roleToLayer(updates.role);
+          // Load role-specific KPI template if empty
+          const defs = ROLE_KPIS[updates.role] || [];
+          const kpis = { ...updated.kpis };
+          defs.forEach(d => { if (!(d.key in kpis)) kpis[d.key] = null; });
+          updated.kpis = kpis;
+        }
+        return updated;
+      })
+    }));
+  }
+
+  function removePerson(id) {
+    if (!confirm('Delete this person?')) return;
+    setOrg(prev => ({ ...prev, people: prev.people.filter(p => p.id !== id) }));
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <div>
+          <Num className="text-xl text-white tracking-wider">People</Num>
+          <div className="text-[10px] text-zinc-600 mt-1">Add team members, assign roles, and set DISC profiles.</div>
+        </div>
+        <button onClick={addPerson} className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-md px-4 py-2 text-[10px] font-extrabold tracking-wider hover:bg-emerald-500/25">+ ADD PERSON</button>
+      </div>
+      {(org.people || []).length === 0 && <Card className="p-8 text-center"><p className="text-zinc-600 text-sm">No people yet. Add team members to begin scoring.</p></Card>}
+      {(org.people || []).map(person => {
+        const layer = person.layer || roleToLayer(person.role);
+        return (
+          <Card key={person.id} className="p-4">
+            {editId === person.id ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">NAME</span>
+                    <input value={person.name} onChange={e => updatePerson(person.id, { name: e.target.value })} placeholder="Full name"
+                      className="w-full bg-white/[0.06] border border-white/10 rounded px-3 py-1.5 text-sm text-white outline-none" />
+                  </label>
+                  <label className="block">
+                    <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">ROLE</span>
+                    <select value={person.role} onChange={e => updatePerson(person.id, { role: e.target.value })}
+                      className="w-full bg-white/[0.06] border border-white/10 rounded px-3 py-1.5 text-sm text-white outline-none">
+                      {ALL_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div>
+                  <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-2">DISC PROFILE (0-100 per trait)</span>
+                  <div className="grid grid-cols-4 gap-3">
+                    {['D', 'I', 'S', 'C'].map(t => (
+                      <label key={t} className="block">
+                        <span className="text-[10px] text-zinc-400 font-bold block mb-1">{t} — {DISC_LABELS[t]}</span>
+                        <input type="number" min="0" max="100" value={person.disc?.[t] ?? 50}
+                          onChange={e => updatePerson(person.id, { disc: { ...person.disc, [t]: Math.max(0, Math.min(100, Number(e.target.value))) } })}
+                          className="w-full bg-white/[0.06] border border-white/10 rounded px-2 py-1.5 text-sm text-white outline-none text-center font-condensed font-bold" />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-2">EXECUTION DIMENSIONS (0-100)</span>
+                  <div className="grid grid-cols-3 gap-3">
+                    {EXEC_DIMS.map(d => (
+                      <label key={d.key} className="block">
+                        <span className="text-[10px] text-zinc-400 font-bold block mb-1">{d.label}</span>
+                        <input type="number" min="0" max="100" value={person.execution?.[d.key] ?? 50}
+                          onChange={e => updatePerson(person.id, { execution: { ...person.execution, [d.key]: Math.max(0, Math.min(100, Number(e.target.value))) } })}
+                          className="w-full bg-white/[0.06] border border-white/10 rounded px-2 py-1.5 text-sm text-white outline-none text-center font-condensed font-bold" />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => setEditId(null)} className="bg-white/[0.06] border border-white/10 text-zinc-300 rounded px-3 py-1.5 text-xs font-bold hover:bg-white/[0.1]">Done</button>
+                  <button onClick={() => { onSelectPerson(person.id); }} className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded px-3 py-1.5 text-xs font-bold hover:bg-emerald-500/20">View Card</button>
+                  <button onClick={() => removePerson(person.id)} className="bg-red-500/10 border border-red-500/30 text-red-400 rounded px-3 py-1.5 text-xs font-bold hover:bg-red-500/20">Delete</button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-between items-center cursor-pointer" onClick={() => setEditId(person.id)}>
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-condensed font-bold"
+                    style={{ background: `${LAYER_COLORS[layer]}22`, border: `1px solid ${LAYER_COLORS[layer]}44`, color: LAYER_COLORS[layer] }}>
+                    {person.name ? person.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : '??'}
+                  </div>
+                  <div>
+                    <Num className="text-[14px] text-zinc-200 tracking-wide">{person.name || '(unnamed)'}</Num>
+                    <div className="flex gap-1.5 mt-0.5">
+                      <span className="text-[9px] font-bold tracking-wide" style={{ color: LAYER_COLORS[layer] }}>{person.role}</span>
+                      <span className="text-[9px] text-zinc-700">· L{layer}</span>
+                    </div>
+                  </div>
+                </div>
+                <Badge label={getArchetype(person.disc).label} color="blue" />
+              </div>
+            )}
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── Org Health View ────────────────────────────────────────
+function OrgHealthView({ org, onSelectPerson, onSelectInitiative }) {
+  const people = org.people || [];
+  const initiatives = org.initiatives || [];
+
+  if (!initiatives.length) return <Card className="p-8 text-center"><p className="text-zinc-600 text-sm">No initiatives to analyze.</p></Card>;
+  if (!people.length) return <Card className="p-8 text-center"><p className="text-zinc-600 text-sm">No people to analyze.</p></Card>;
+
+  function layerAvg(initId, layer) {
+    const init = initiatives.find(i => i.id === initId);
+    const assignedIds = init?.assignedPeople || [];
+    const group = people.filter(p => (p.layer || roleToLayer(p.role)) === layer && assignedIds.includes(p.id));
+    const valid = group.filter(p => { const sc = p.adoptionScores?.[initId]; return sc && (sc.intent || sc.execution || sc.quality || sc.consistency); });
+    if (!valid.length) return null;
+    return (valid.reduce((sum, p) => { const sc = p.adoptionScores[initId]; return sum + (sc.intent + sc.execution + sc.quality + sc.consistency) / 4; }, 0) / valid.length).toFixed(1);
+  }
+
+  // Compute all initiative data
+  const initData = initiatives.map(init => {
+    const health = {};
+    [1, 2, 3].forEach(l => { health[l] = layerAvg(init.id, l); });
+    const cascade = diagnoseCascade(health[3], health[2], health[1]);
+    const assignedIds = init.assignedPeople || [];
+    const assignedPeople = people.filter(p => assignedIds.includes(p.id));
+    const allScored = assignedPeople.filter(p => { const sc = p.adoptionScores?.[init.id]; return sc && (sc.intent || sc.execution || sc.quality || sc.consistency); });
+    const overall = allScored.length > 0 ? (allScored.reduce((sum, p) => { const sc = p.adoptionScores[init.id]; return sum + (sc.intent + sc.execution + sc.quality + sc.consistency) / 4; }, 0) / allScored.length) : null;
+    const doneOutcomes = (init.outcomes || []).filter(o => o.completed).length;
+    const totalOutcomes = (init.outcomes || []).length;
+    return { init, health, cascade, overall, scoredCount: allScored.length, assignedCount: assignedIds.length, doneOutcomes, totalOutcomes };
+  });
+
+  // Initiative effectiveness ranking (sorted best to worst)
+  const ranked = [...initData].filter(d => d.overall !== null).sort((a, b) => b.overall - a.overall);
+
+  // Resistance rollup — only flagged people who are assigned
+  const resistanceFlags = [];
+  people.forEach(p => {
+    initiatives.forEach(init => {
+      if (!(init.assignedPeople || []).includes(p.id)) return;
+      const sc = p.adoptionScores?.[init.id];
+      const diag = diagnose(sc);
+      if (diag && diag.flag) {
+        resistanceFlags.push({ person: p, init, diag, avg: ((sc.intent + sc.execution + sc.quality + sc.consistency) / 4) });
+      }
+    });
+  });
+  // Group by pattern type
+  const patternGroups = {};
+  resistanceFlags.forEach(f => {
+    if (!patternGroups[f.diag.label]) patternGroups[f.diag.label] = { diag: f.diag, items: [] };
+    patternGroups[f.diag.label].items.push(f);
+  });
+  // Sort patterns by severity (worst first)
+  const sortedPatterns = Object.values(patternGroups).sort((a, b) => {
+    const sevOrder = { 'Not Bought In': 5, 'Failing': 5, 'Knows But Won\'t': 4, 'Going Through Motions': 3, 'Inconsistent Performer': 3, 'Intent Gap': 3, 'At Risk': 2 };
+    return (sevOrder[b.diag.label] || 1) - (sevOrder[a.diag.label] || 1);
+  });
+
+  // Org layer averages (only assigned)
+  const orgLayerAvgs = {};
+  [1, 2, 3].forEach(l => {
+    const vals = [];
+    people.filter(p => (p.layer || roleToLayer(p.role)) === l).forEach(p => {
+      initiatives.forEach(init => {
+        if (!(init.assignedPeople || []).includes(p.id)) return;
+        const sc = p.adoptionScores?.[init.id];
+        if (sc && (sc.intent || sc.execution || sc.quality || sc.consistency)) {
+          vals.push((sc.intent + sc.execution + sc.quality + sc.consistency) / 4);
+        }
+      });
+    });
+    orgLayerAvgs[l] = vals.length > 0 ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : null;
+  });
+
+  return (
+    <div>
+      <div className="mb-5">
+        <Num className="text-xl text-white tracking-wider">Org Adoption Health</Num>
+        <p className="text-xs text-zinc-600 mt-1 leading-relaxed">Adoption cascade analysis across all three organizational layers. Gaps between layers reveal exactly where and why adoption is breaking down.</p>
+      </div>
+
+      {/* Org Layer Summary */}
+      <div className="grid grid-cols-3 gap-3 mb-5">
+        {[3, 2, 1].map(l => (
+          <Card key={l} className="p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="w-2 h-2 rounded-sm" style={{ background: LAYER_COLORS[l] }} />
+              <span className="text-[9px] font-extrabold tracking-[1.5px]" style={{ color: LAYER_COLORS[l] }}>{LAYER_NAMES[l].toUpperCase()}</span>
+            </div>
+            <Num className="text-[36px]" style={{ color: orgLayerAvgs[l] ? scoreColorHex(parseFloat(orgLayerAvgs[l])) : '#222' }}>{orgLayerAvgs[l] || '—'}</Num>
+            <div className="text-[9px] text-zinc-700 mt-1">/10 avg · {people.filter(p => (p.layer || roleToLayer(p.role)) === l).length} people</div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Initiative Effectiveness Ranking */}
+      {ranked.length > 0 && (
+        <Card className="mb-5">
+          <div className="px-5 py-3 bg-black/25 border-b border-white/[0.06]">
+            <Lbl>Initiative Effectiveness Ranking</Lbl>
+            <div className="text-[10px] text-zinc-600 -mt-1">Best to worst adopted across the entire organization.</div>
+          </div>
+          <div className="divide-y divide-white/[0.04]">
+            {ranked.map((d, i) => (
+              <div key={d.init.id} className="px-5 py-3 flex items-center gap-4 cursor-pointer hover:bg-white/[0.03] transition-colors" onClick={() => onSelectInitiative(d.init.id)}>
+                <Num className="text-[20px] text-zinc-700 w-6 text-center">{i + 1}</Num>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-condensed font-bold text-zinc-200 tracking-wide">{d.init.name}</div>
+                  {d.cascade && <div className="text-[10px] mt-0.5" style={{ color: d.cascade.hex }}>{d.cascade.label} — {d.cascade.desc}</div>}
+                </div>
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  {[3, 2, 1].map(l => (
+                    <div key={l} className="text-center w-12">
+                      <div className="text-[8px] tracking-[1px] font-bold mb-0.5" style={{ color: LAYER_COLORS[l] }}>L{l}</div>
+                      <Num className="text-[14px]" style={{ color: d.health[l] ? scoreColorHex(parseFloat(d.health[l])) : '#333' }}>{d.health[l] || '—'}</Num>
+                    </div>
+                  ))}
+                  <div className="w-px h-8 bg-white/[0.06]" />
+                  <div className="text-center w-12">
+                    <div className="text-[8px] tracking-[1px] font-bold text-zinc-600 mb-0.5">AVG</div>
+                    <Num className="text-[16px]" style={{ color: scoreColorHex(d.overall) }}>{d.overall.toFixed(1)}</Num>
+                  </div>
+                  {d.totalOutcomes > 0 && (
+                    <>
+                      <div className="w-px h-8 bg-white/[0.06]" />
+                      <div className="text-center w-14">
+                        <div className="text-[8px] tracking-[1px] font-bold text-zinc-600 mb-0.5">MILES</div>
+                        <Num className="text-[14px]" style={{ color: d.doneOutcomes === d.totalOutcomes ? '#34d399' : '#fcd34d' }}>
+                          {d.doneOutcomes}/{d.totalOutcomes}
+                        </Num>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Resistance Rollup */}
+      {sortedPatterns.length > 0 && (
+        <Card className="mb-5">
+          <div className="px-5 py-3 bg-black/25 border-b border-white/[0.06]">
+            <Lbl>Resistance Flags</Lbl>
+            <div className="text-[10px] text-zinc-600 -mt-1">{resistanceFlags.length} flagged pattern{resistanceFlags.length !== 1 ? 's' : ''} across {new Set(resistanceFlags.map(f => f.person.id)).size} people.</div>
+          </div>
+          <div className="divide-y divide-white/[0.04]">
+            {sortedPatterns.map(pg => (
+              <div key={pg.diag.label} className="px-5 py-3">
+                <div className="flex items-center gap-2.5 mb-2">
+                  <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: pg.diag.hex, boxShadow: `0 0 6px ${pg.diag.hex}` }} />
+                  <span className="text-[12px] font-condensed font-extrabold tracking-wide" style={{ color: pg.diag.hex }}>{pg.diag.label}</span>
+                  <span className="text-[10px] text-zinc-600">— {pg.diag.desc}</span>
+                  <Num className="text-[14px] ml-auto" style={{ color: pg.diag.hex }}>{pg.items.length}</Num>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {pg.items.map(f => (
+                    <button key={`${f.person.id}-${f.init.id}`} onClick={() => onSelectPerson(f.person.id)}
+                      className="flex items-center gap-1.5 px-2 py-1 rounded border border-white/[0.06] hover:bg-white/[0.04] transition-colors">
+                      <span className="text-[10px] text-zinc-300 font-semibold">{f.person.name}</span>
+                      <span className="text-[9px] text-zinc-600">on</span>
+                      <span className="text-[9px] text-zinc-500 italic truncate max-w-[120px]">{f.init.name}</span>
+                      <Num className="text-[10px]" style={{ color: pg.diag.hex }}>{f.avg.toFixed(1)}</Num>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Per-Initiative Cascade Breakdown */}
+      {initData.map(d => (
+        <Card key={d.init.id} className="mb-4">
+          <div className="px-5 py-3.5 bg-black/25 border-b border-white/[0.06] cursor-pointer hover:bg-white/[0.03] transition-colors" onClick={() => onSelectInitiative(d.init.id)}>
+            <div className="flex items-center gap-3">
+              <div className="flex-1">
+                <Num className="text-[16px] text-zinc-200 tracking-wider">{d.init.name}</Num>
+                <div className="text-[11px] text-zinc-600 mt-1">{d.init.overview || d.init.description}</div>
+              </div>
+              <Badge label={d.init.status.toUpperCase()} color={d.init.status === 'active' ? 'emerald' : 'amber'} />
+            </div>
+            {/* Cascade Diagnosis */}
+            {d.cascade && (
+              <div className="mt-3 px-3 py-2 rounded-md border flex items-center gap-2.5" style={{ background: `${d.cascade.hex}0C`, borderColor: `${d.cascade.hex}33` }}>
+                <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: d.cascade.hex, boxShadow: `0 0 6px ${d.cascade.hex}` }} />
+                <span className="text-[11px] font-condensed font-extrabold tracking-wide" style={{ color: d.cascade.hex }}>{d.cascade.label}</span>
+                <span className="text-[11px] text-zinc-500 flex-1">{d.cascade.desc}</span>
+              </div>
+            )}
+          </div>
+          {/* Cascade Flow: L3 → L2 → L1 */}
+          <div className="px-5 py-3 border-b border-white/[0.05] flex items-center justify-center gap-2">
+            {[3, 2, 1].map((l, li) => {
+              const v = d.health[l];
+              const vf = v ? parseFloat(v) : null;
+              return (
+                <React.Fragment key={l}>
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-md" style={{ background: `${LAYER_COLORS[l]}10`, border: `1px solid ${LAYER_COLORS[l]}25` }}>
+                    <span className="text-[9px] font-extrabold tracking-wider" style={{ color: LAYER_COLORS[l] }}>L{l}</span>
+                    <Num className="text-[20px]" style={{ color: vf !== null ? scoreColorHex(vf) : '#333' }}>{v || '—'}</Num>
+                  </div>
+                  {li < 2 && (
+                    <span className="text-zinc-700 text-[11px]">→</span>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-3">
+            {[3, 2, 1].map((l, li) => {
+              const assignedIds = d.init.assignedPeople || [];
+              const layerPeople = people.filter(p => (p.layer || roleToLayer(p.role)) === l && assignedIds.includes(p.id));
+              return (
+                <div key={l} className={`p-4 ${li < 2 ? 'border-r border-white/[0.05]' : ''}`}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-2 h-2 rounded-sm" style={{ background: LAYER_COLORS[l] }} />
+                    <span className="text-[9px] font-extrabold tracking-[1.5px]" style={{ color: LAYER_COLORS[l] }}>{LAYER_NAMES[l].toUpperCase()}</span>
+                  </div>
+                  <div className="space-y-0.5">
+                    {layerPeople.map(p => {
+                      const sc = p.adoptionScores?.[d.init.id];
+                      const pa = sc && (sc.intent || sc.execution || sc.quality || sc.consistency)
+                        ? ((sc.intent + sc.execution + sc.quality + sc.consistency) / 4).toFixed(1) : null;
+                      const diag = sc ? diagnose(sc) : null;
+                      const initials = p.name ? p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : '??';
+                      return (
+                        <div key={p.id} onClick={() => onSelectPerson(p.id)}
+                          className="flex items-center gap-2 py-1.5 cursor-pointer border-b border-white/[0.03] last:border-0 hover:bg-white/[0.02] rounded px-1">
+                          <div className="w-5 h-5 rounded-full flex-shrink-0 flex items-center justify-center text-[7px] font-condensed font-bold"
+                            style={{ background: `${LAYER_COLORS[l]}33`, border: `1px solid ${LAYER_COLORS[l]}44`, color: LAYER_COLORS[l] }}>
+                            {initials}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-[11px] text-zinc-400 font-semibold truncate">{p.name}</div>
+                            {diag && diag.flag && <div className="text-[9px] font-bold" style={{ color: diag.hex }}>⚑ {diag.label}</div>}
+                          </div>
+                          <Num className="text-[14px] flex-shrink-0" style={{ color: pa ? scoreColorHex(parseFloat(pa)) : '#333' }}>{pa || '—'}</Num>
+                        </div>
+                      );
+                    })}
+                    {layerPeople.length === 0 && <div className="text-[10px] text-zinc-700">No people in this layer</div>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+// ── Weekly History View ────────────────────────────────────
+function WeeklyHistoryView({ org, setOrg, onSelectPerson }) {
+  const [viewingWeek, setViewingWeek] = useState(null);
+  const [viewingPerson, setViewingPerson] = useState(null);
+  const history = org.weeklyHistory || [];
+
+  if (viewingWeek) {
+    const week = history.find(w => w.id === viewingWeek);
+    if (!week) { setViewingWeek(null); return null; }
+    const snap = week.snapshot;
+    const person = viewingPerson ? snap.people.find(p => p.id === viewingPerson) : null;
+
+    return (
+      <div>
+        <div className="flex items-center gap-3 mb-5">
+          <button onClick={() => { setViewingPerson(null); setViewingWeek(null); }}
+            className="text-[10px] font-extrabold tracking-wider text-zinc-500 hover:text-zinc-300">← BACK TO HISTORY</button>
+          <div className="flex-1">
+            <Num className="text-xl text-white tracking-wider">{week.weekLabel}</Num>
+            <div className="text-[10px] text-zinc-600 mt-0.5">Approved {new Date(week.approvedAt).toLocaleDateString()} by {week.approvedBy}</div>
+          </div>
+          <Badge label="APPROVED" color="emerald" />
+        </div>
+
+        {!person ? (
+          <div className="space-y-2">
+            {snap.people.map(p => {
+              const layer = p.layer || roleToLayer(p.role);
+              const ahi = calcAHI(p, snap.initiatives || []);
+              const initials = p.name ? p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : '??';
+              return (
+                <Card key={p.id} className="p-3 cursor-pointer hover:bg-white/[0.03]" onClick={() => setViewingPerson(p.id)}>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-[9px] font-condensed font-bold"
+                      style={{ background: `${LAYER_COLORS[layer]}22`, border: `1px solid ${LAYER_COLORS[layer]}44`, color: LAYER_COLORS[layer] }}>
+                      {initials}
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold text-zinc-300">{p.name}</div>
+                      <div className="text-[9px] font-bold tracking-wide" style={{ color: LAYER_COLORS[layer] }}>{p.role}</div>
+                    </div>
+                    {ahi !== null && <Num className={`text-[16px] ${scoreColor(ahi / 10)}`}>AHI {ahi}</Num>}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        ) : (
+          <div>
+            <button onClick={() => setViewingPerson(null)}
+              className="text-[10px] font-extrabold tracking-wider text-zinc-500 hover:text-zinc-300 mb-3">← BACK TO ROSTER</button>
+            <BaseballCard person={person} org={{ ...org, initiatives: snap.initiatives, people: snap.people }} setOrg={() => {}} readOnly={true} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-5">
+        <Num className="text-xl text-white tracking-wider">Week History</Num>
+        <div className="text-[10px] text-zinc-600 mt-1">Approved weekly snapshots showing week-over-week progress.</div>
+      </div>
+      {history.length === 0 && (
+        <Card className="p-8 text-center">
+          <p className="text-zinc-600 text-sm">No approved weeks yet. Complete a weekly review cycle to create the first snapshot.</p>
+        </Card>
+      )}
+      <div className="space-y-2">
+        {[...history].reverse().map(week => (
+          <Card key={week.id} className="p-4 cursor-pointer hover:bg-white/[0.03]" onClick={() => setViewingWeek(week.id)}>
+            <div className="flex items-center gap-4">
+              <div className="flex-1">
+                <Num className="text-[16px] text-zinc-200 tracking-wider">{week.weekLabel}</Num>
+                <div className="text-[10px] text-zinc-600 mt-0.5">
+                  Approved {new Date(week.approvedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} by {week.approvedBy}
+                </div>
+              </div>
+              <div className="text-[10px] text-zinc-600">{week.snapshot.people.length} people · {week.snapshot.initiatives.length} initiatives</div>
+              <Badge label="VIEW" color="blue" />
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Settings View ──────────────────────────────────────────
+function SettingsView({ org, setOrg }) {
+  function exportData() {
+    const blob = new Blob([JSON.stringify(org, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `scorecard-${org.name || 'export'}-${new Date().toISOString().split('T')[0]}.json`;
+    a.click(); URL.revokeObjectURL(url);
+  }
+  function importData(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => { try { const data = JSON.parse(ev.target.result); if (data) { data.initiatives = (data.initiatives || []).map(migrateInitiative); setOrg({ ...defaultOrg(), ...data }); } } catch { alert('Invalid JSON file'); } };
+    reader.readAsText(file);
+  }
+  function loadDemo() {
+    if (org.people?.length && !confirm('This will replace your current data with demo data. Continue?')) return;
+    setOrg(getSeedData());
+  }
+  function clearData() {
+    if (!confirm('Delete ALL data?')) return;
+    if (!confirm('Really? This cannot be undone.')) return;
+    setOrg(defaultOrg());
+  }
+
+  return (
+    <div className="space-y-4 max-w-lg">
+      <Num className="text-xl text-white tracking-wider">Settings</Num>
+      <Card className="p-4">
+        <label className="block">
+          <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold block mb-1">ORGANIZATION NAME</span>
+          <input value={org.name || ''} onChange={e => setOrg(prev => ({ ...prev, name: e.target.value }))} placeholder="e.g. Thompson Auto Group"
+            className="w-full bg-white/[0.06] border border-white/10 rounded px-3 py-2 text-sm text-white outline-none font-condensed font-bold tracking-wider" />
+        </label>
+      </Card>
+      <Card className="p-4">
+        <div className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold mb-3">DATA MANAGEMENT</div>
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={exportData} className="bg-white/[0.06] border border-white/10 text-zinc-300 rounded px-3 py-1.5 text-xs font-bold hover:bg-white/[0.1]">Export JSON</button>
+          <label className="bg-white/[0.06] border border-white/10 text-zinc-300 rounded px-3 py-1.5 text-xs font-bold cursor-pointer hover:bg-white/[0.1]">
+            Import JSON <input type="file" accept=".json" onChange={importData} className="hidden" />
+          </label>
+          <button onClick={loadDemo} className="bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded px-3 py-1.5 text-xs font-bold hover:bg-amber-500/20">Load Demo Data</button>
+          <button onClick={clearData} className="bg-red-500/10 border border-red-500/30 text-red-400 rounded px-3 py-1.5 text-xs font-bold hover:bg-red-500/20">Clear All</button>
+        </div>
+      </Card>
+      <Card className="p-4">
+        <p className="text-[11px] text-zinc-500 leading-relaxed">
+          Initiative Adoption Scorecard — Dealership consulting diagnostic tool. Single-file, offline-capable. All data stored in browser localStorage.
+        </p>
+        <p className="text-[10px] text-zinc-700 mt-2">
+          People: {(org.people || []).length} · Initiatives: {(org.initiatives || []).length} · Storage: {(new Blob([JSON.stringify(org)]).size / 1024).toFixed(1)} KB
+        </p>
+      </Card>
+    </div>
+  );
+}
+
+// ── Initiative Detail View ─────────────────────────────────
+function InitiativeDetailView({ org, setOrg, initId, onSelectPerson }) {
+  const init = (org.initiatives || []).find(i => i.id === initId);
+  if (!init) return <div className="text-zinc-700 text-center mt-20 text-sm">Initiative not found.</div>;
+
+  const people = org.people || [];
+  const assignedIds = init.assignedPeople || [];
+  const assignedPeople = people.filter(p => assignedIds.includes(p.id));
+  const outcomes = init.outcomes || [];
+  const doneCount = outcomes.filter(o => o.completed).length;
+  const milestonePct = outcomes.length > 0 ? Math.round(doneCount / outcomes.length * 100) : 0;
+
+  function toggleMilestone(outcomeId) {
+    setOrg(prev => ({
+      ...prev,
+      initiatives: prev.initiatives.map(i => i.id !== initId ? i : {
+        ...i, outcomes: (i.outcomes || []).map(o => o.id !== outcomeId ? o : {
+          ...o, completed: !o.completed, completedAt: !o.completed ? new Date().toISOString() : null
+        })
+      })
+    }));
+  }
+
+  // Layer cascade for this initiative
+  function layerAvg(layer) {
+    const group = assignedPeople.filter(p => (p.layer || roleToLayer(p.role)) === layer);
+    const valid = group.filter(p => { const sc = p.adoptionScores?.[initId]; return sc && (sc.intent || sc.execution || sc.quality || sc.consistency); });
+    if (!valid.length) return null;
+    return (valid.reduce((sum, p) => { const sc = p.adoptionScores[initId]; return sum + (sc.intent + sc.execution + sc.quality + sc.consistency) / 4; }, 0) / valid.length).toFixed(1);
+  }
+  const health = {};
+  [1, 2, 3].forEach(l => { health[l] = layerAvg(l); });
+  const cascade = diagnoseCascade(health[3], health[2], health[1]);
+
+  return (
+    <div>
+      {/* Header */}
+      <Card className="mb-5">
+        <div className="p-5 border-b border-white/[0.06]">
+          <div className="flex items-start gap-4">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <Badge label={init.status.toUpperCase()} color={init.status === 'active' ? 'emerald' : init.status === 'monitoring' ? 'amber' : init.status === 'completed' ? 'blue' : 'zinc'} />
+                <span className="text-[10px] text-zinc-600">Introduced {init.introduced}</span>
+                <span className="text-[10px] text-zinc-600">{assignedPeople.length} assigned</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-4 flex-shrink-0">
+              {[3, 2, 1].map(l => {
+                const v = health[l];
+                return (
+                  <div key={l} className="text-center px-3 py-1.5 rounded-md" style={{ background: `${LAYER_COLORS[l]}10`, border: `1px solid ${LAYER_COLORS[l]}25` }}>
+                    <span className="text-[8px] font-extrabold tracking-wider block" style={{ color: LAYER_COLORS[l] }}>L{l}</span>
+                    <Num className="text-[18px]" style={{ color: v ? scoreColorHex(parseFloat(v)) : '#333' }}>{v || '—'}</Num>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          {cascade && (
+            <div className="mt-3 px-3 py-2 rounded-md border flex items-center gap-2.5" style={{ background: `${cascade.hex}0C`, borderColor: `${cascade.hex}33` }}>
+              <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: cascade.hex, boxShadow: `0 0 6px ${cascade.hex}` }} />
+              <span className="text-[11px] font-condensed font-extrabold tracking-wide" style={{ color: cascade.hex }}>{cascade.label}</span>
+              <span className="text-[11px] text-zinc-500 flex-1">{cascade.desc}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Structured Documentation */}
+        {(() => {
+          const docSections = [
+            { label: 'OVERVIEW', text: init.overview || init.description },
+            { label: 'EXPECTATIONS', text: init.expectations },
+            { label: 'TIMELINE', text: init.timeline },
+            { label: 'SUCCESS CRITERIA', text: init.successCriteria },
+          ].filter(sec => sec.text);
+          if (docSections.length === 0) return (
+            <div className="px-5 py-4 border-b border-white/[0.06] text-center">
+              <div className="text-[11px] text-zinc-600">No documentation added yet. Add details in Manage Initiatives.</div>
+            </div>
+          );
+          if (docSections.length === 1) return (
+            <div className="border-b border-white/[0.06]">
+              <div className="p-4">
+                <div className="text-[8px] text-zinc-600 tracking-[2px] font-extrabold mb-1.5">{docSections[0].label}</div>
+                <div className="text-[11px] text-zinc-400 leading-relaxed whitespace-pre-line">{docSections[0].text}</div>
+              </div>
+            </div>
+          );
+          return (
+            <div className={`grid grid-cols-2 border-b border-white/[0.06]`}>
+              {docSections.map((sec, i) => (
+                <div key={sec.label} className={`p-4 ${i % 2 === 0 && i < docSections.length - 1 ? 'border-r border-white/[0.05]' : ''} ${i < docSections.length - 2 ? 'border-b border-white/[0.05]' : ''}`}>
+                  <div className="text-[8px] text-zinc-600 tracking-[2px] font-extrabold mb-1.5">{sec.label}</div>
+                  <div className="text-[11px] text-zinc-400 leading-relaxed whitespace-pre-line">{sec.text}</div>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+
+        {/* Milestone Progress */}
+        {outcomes.length > 0 && (
+          <div className="p-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[9px] text-zinc-600 tracking-[2px] font-extrabold">MILESTONE PROGRESS</span>
+              <span className="text-[11px] font-condensed font-bold" style={{ color: milestonePct === 100 ? '#34d399' : '#fcd34d' }}>{doneCount}/{outcomes.length} ({milestonePct}%)</span>
+            </div>
+            <div className="h-1.5 bg-white/[0.06] rounded-full mb-3">
+              <div className="h-full rounded-full bg-emerald-500/70 transition-all" style={{ width: `${milestonePct}%` }} />
+            </div>
+            <div className="space-y-1">
+              {outcomes.map(o => (
+                <div key={o.id} className="flex items-center gap-2.5 py-1.5 cursor-pointer hover:bg-white/[0.02] rounded px-1" onClick={() => toggleMilestone(o.id)}>
+                  <div className={`w-4 h-4 rounded flex-shrink-0 border-2 flex items-center justify-center ${o.completed ? 'border-emerald-500 bg-emerald-500' : 'border-zinc-700'}`}>
+                    {o.completed && <span className="text-[8px] font-black text-black">✓</span>}
+                  </div>
+                  <span className={`text-[11px] flex-1 ${o.completed ? 'text-zinc-600 line-through' : 'text-zinc-300'}`}>{o.text}</span>
+                  {o.targetDate && <span className="text-[10px] text-zinc-700 flex-shrink-0">{o.targetDate}</span>}
+                  {o.completedAt && <span className="text-[9px] text-emerald-600 flex-shrink-0">{new Date(o.completedAt).toLocaleDateString()}</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* Assigned People / Cascade — or empty state */}
+      {assignedPeople.length === 0 ? (
+        <Card className="mb-5">
+          <div className="px-5 py-8 text-center">
+            <div className="text-zinc-600 text-[13px] font-condensed font-bold mb-1">No people assigned yet</div>
+            <div className="text-[11px] text-zinc-700">Assign people from Manage Initiatives to see adoption data here.</div>
+          </div>
+        </Card>
+      ) : (
+        <>
+          {/* Assigned People Grid */}
+          <Card className="mb-5">
+            <div className="px-5 py-3 bg-black/25 border-b border-white/[0.06]">
+              <Lbl>Assigned People ({assignedPeople.length})</Lbl>
+            </div>
+            {[3, 2, 1].map(layer => {
+              const lp = assignedPeople.filter(p => (p.layer || roleToLayer(p.role)) === layer);
+              if (!lp.length) return null;
+              return (
+                <div key={layer} className="border-b border-white/[0.04] last:border-0">
+                  <div className="px-5 py-2 bg-black/15 flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-sm" style={{ background: LAYER_COLORS[layer] }} />
+                    <span className="text-[9px] font-extrabold tracking-[1.5px]" style={{ color: LAYER_COLORS[layer] }}>{LAYER_NAMES[layer].toUpperCase()}</span>
+                  </div>
+                  <div className="divide-y divide-white/[0.03]">
+                    {lp.map(p => {
+                      const sc = p.adoptionScores?.[initId];
+                      const hasScores = sc && (sc.intent || sc.execution || sc.quality || sc.consistency);
+                      const avg = hasScores ? ((sc.intent + sc.execution + sc.quality + sc.consistency) / 4).toFixed(1) : null;
+                      const diag = hasScores ? diagnose(sc) : null;
+                      const initials = p.name ? p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : '??';
+                      return (
+                        <div key={p.id} onClick={() => onSelectPerson(p.id)}
+                          className="px-5 py-3 flex items-center gap-3 cursor-pointer hover:bg-white/[0.02]">
+                          <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-[9px] font-condensed font-bold"
+                            style={{ background: `${LAYER_COLORS[layer]}22`, border: `1px solid ${LAYER_COLORS[layer]}44`, color: LAYER_COLORS[layer] }}>
+                            {initials}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-[12px] text-zinc-300 font-semibold">{p.name}</div>
+                            <div className="text-[9px] font-bold tracking-wide" style={{ color: LAYER_COLORS[layer] }}>{p.role}</div>
+                          </div>
+                          {hasScores && (
+                            <div className="flex gap-2 flex-shrink-0">
+                              {INIT_DIMS.map(d => (
+                                <div key={d.key} className="text-center w-8">
+                                  <div className="text-[7px] text-zinc-700 tracking-wider font-bold">{d.key[0].toUpperCase()}</div>
+                                  <Num className={`text-[12px] ${scoreColor(sc[d.key])}`}>{sc[d.key]}</Num>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <div className="w-px h-6 bg-white/[0.06] flex-shrink-0" />
+                          <div className="text-center w-10 flex-shrink-0">
+                            <div className="text-[7px] text-zinc-700 tracking-wider font-bold">AHI</div>
+                            <Num className="text-[14px]" style={{ color: avg ? scoreColorHex(parseFloat(avg)) : '#333' }}>{avg || '—'}</Num>
+                          </div>
+                          {diag && (
+                            <Badge label={diag.label} color={diag.color} />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+
+          {/* Layer Cascade Analysis — only show when there's actual scored data */}
+          {(health[1] !== null || health[2] !== null || health[3] !== null) && (
+            <Card>
+              <div className="px-5 py-3 bg-black/25 border-b border-white/[0.06]">
+                <Lbl>Layer Cascade Analysis</Lbl>
+              </div>
+              <div className="px-5 py-3 flex items-center justify-center gap-2">
+                {[3, 2, 1].map((l, li) => {
+                  const v = health[l];
+                  const vf = v ? parseFloat(v) : null;
+                  return (
+                    <React.Fragment key={l}>
+                      <div className="flex items-center gap-2 px-3 py-1.5 rounded-md" style={{ background: `${LAYER_COLORS[l]}10`, border: `1px solid ${LAYER_COLORS[l]}25` }}>
+                        <span className="text-[9px] font-extrabold tracking-wider" style={{ color: LAYER_COLORS[l] }}>L{l}</span>
+                        <Num className="text-[20px]" style={{ color: vf !== null ? scoreColorHex(vf) : '#333' }}>{v || '—'}</Num>
+                      </div>
+                      {li < 2 && <span className="text-zinc-700 text-[11px]">→</span>}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── App ────────────────────────────────────────────────────
+function App() {
+  const [org, setOrgRaw] = useState(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const data = { ...defaultOrg(), ...JSON.parse(stored) };
+        // Migrate old initiatives to new format
+        data.initiatives = (data.initiatives || []).map(migrateInitiative);
+        return data;
+      }
+      return defaultOrg();
+    } catch { return defaultOrg(); }
+  });
+  const [activeView, setActiveView] = useState('org-health');
+  const [selectedPerson, setSelectedPerson] = useState(null);
+  const [selectedInitiative, setSelectedInitiative] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const saveTimer = useRef(null);
+  const setOrg = useCallback((updater) => {
+    setOrgRaw(prev => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {} }, 300);
+      return next;
+    });
+  }, []);
+
+  const currentPerson = useMemo(() => (org.people || []).find(p => p.id === selectedPerson), [org.people, selectedPerson]);
+
+  function handleSelectPerson(id) { setSelectedPerson(id); setActiveView('card'); }
+  function handleSelectInitiative(id) { setSelectedInitiative(id); setActiveView('initiative-detail'); }
+
+  // Weekly cycle actions
+  function startNewWeek() {
+    setOrg(prev => ({
+      ...prev,
+      currentWeek: { label: getWeekLabel(), status: 'draft', startedAt: new Date().toISOString() }
+    }));
+  }
+
+  function submitForReview() {
+    setOrg(prev => ({
+      ...prev,
+      currentWeek: { ...prev.currentWeek, status: 'review' }
+    }));
+  }
+
+  function approveWeek() {
+    const consultantName = prompt('Consultant name (for approval record):');
+    if (!consultantName) return;
+    setOrg(prev => {
+      const snapshot = {
+        people: JSON.parse(JSON.stringify(prev.people)),
+        initiatives: JSON.parse(JSON.stringify(prev.initiatives))
+      };
+      const weekEntry = {
+        id: genId(),
+        weekLabel: prev.currentWeek?.label || getWeekLabel(),
+        approvedAt: new Date().toISOString(),
+        approvedBy: consultantName,
+        snapshot
+      };
+      return {
+        ...prev,
+        weeklyHistory: [...(prev.weeklyHistory || []), weekEntry],
+        currentWeek: { label: getWeekLabel(), status: 'draft', startedAt: new Date().toISOString() }
+      };
+    });
+  }
+
+  function reopenDraft() {
+    setOrg(prev => ({
+      ...prev,
+      currentWeek: { ...prev.currentWeek, status: 'draft' }
+    }));
+  }
+
+  const weekStatus = org.currentWeek?.status || 'draft';
+  const isReviewMode = weekStatus === 'review';
+
+  // Header context for card view
+  const topCtx = activeView === 'card' && currentPerson ? (() => {
+    const layer = currentPerson.layer || roleToLayer(currentPerson.role);
+    const arch = getArchetype(currentPerson.disc);
+    const ahi = calcAHI(currentPerson, org.initiatives || []);
+    return { layer, arch, ahi };
+  })() : null;
+
+  return (
+    <div className="h-screen flex overflow-hidden" style={{ background: '#0D0F16' }}>
+      <Sidebar org={org} selectedPerson={selectedPerson} onSelectPerson={handleSelectPerson}
+        onSelectView={setActiveView} activeView={activeView} searchTerm={searchTerm} onSearchChange={setSearchTerm}
+        onSelectInitiative={handleSelectInitiative} selectedInitiative={selectedInitiative} />
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Header */}
+        <header className="px-6 py-3 border-b border-white/[0.06] bg-black/35 flex items-center gap-4 flex-shrink-0 no-print">
+          <div className="flex-1">
+            <div className="text-[9px] text-zinc-700 tracking-[3px] font-extrabold">INITIATIVE ADOPTION SCORECARD</div>
+            <div className="flex items-baseline gap-2.5">
+              <Num className="text-[22px] text-white tracking-wider">
+                {activeView === 'org-health' ? 'Org Adoption Health'
+                  : activeView === 'initiatives' ? 'Initiatives'
+                  : activeView === 'people' ? 'People'
+                  : activeView === 'settings' ? 'Settings'
+                  : activeView === 'week-history' ? 'Week History'
+                  : activeView === 'initiative-detail' ? ((org.initiatives || []).find(i => i.id === selectedInitiative)?.name || 'Initiative')
+                  : currentPerson ? currentPerson.name : 'Select a team member'}
+              </Num>
+              {activeView === 'card' && currentPerson && <span className="text-zinc-600 text-sm font-condensed tracking-wider">{currentPerson.role}</span>}
+            </div>
+          </div>
+          {/* Weekly cycle controls */}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {org.currentWeek && (
+              <span className="text-[10px] text-zinc-500 font-condensed font-bold">{org.currentWeek.label}</span>
+            )}
+            {isReviewMode && (
+              <span className="text-[8px] font-extrabold tracking-wider px-2 py-1 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">IN REVIEW</span>
+            )}
+            {weekStatus === 'draft' && (
+              <button onClick={submitForReview}
+                className="text-[9px] font-extrabold tracking-wider px-3 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20">
+                SUBMIT FOR REVIEW
+              </button>
+            )}
+            {isReviewMode && (
+              <>
+                <button onClick={reopenDraft}
+                  className="text-[9px] font-extrabold tracking-wider px-3 py-1.5 rounded-md bg-white/[0.05] border border-white/10 text-zinc-400 hover:bg-white/[0.08]">
+                  REOPEN
+                </button>
+                <button onClick={approveWeek}
+                  className="text-[9px] font-extrabold tracking-wider px-3 py-1.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25">
+                  APPROVE WEEK
+                </button>
+              </>
+            )}
+          </div>
+          {topCtx && (
+            <>
+              <div className="h-8 w-px bg-gradient-to-b from-transparent via-white/10 to-transparent" />
+              <div className="px-3.5 py-1 rounded-md text-center" style={{ background: `${LAYER_COLORS[topCtx.layer]}15`, border: `1px solid ${LAYER_COLORS[topCtx.layer]}33` }}>
+                <div className="text-[8px] tracking-[2px] font-extrabold" style={{ color: LAYER_COLORS[topCtx.layer] }}>LAYER</div>
+                <Num className="text-xs tracking-wider" style={{ color: LAYER_COLORS[topCtx.layer] }}>{LAYER_NAMES[topCtx.layer]}</Num>
+              </div>
+              <div className="h-8 w-px bg-gradient-to-b from-transparent via-white/10 to-transparent" />
+              <div className="text-right">
+                <div className="text-[8px] text-zinc-700 tracking-[2px] font-extrabold">ARCHETYPE</div>
+                <Num className="text-[13px] tracking-wider" style={{ color: LAYER_COLORS[topCtx.layer] }}>{topCtx.arch.label}</Num>
+              </div>
+              {topCtx.ahi !== null && (
+                <>
+                  <div className="h-8 w-px bg-gradient-to-b from-transparent via-white/10 to-transparent" />
+                  <div className="text-right">
+                    <div className="text-[8px] text-zinc-700 tracking-[2px] font-extrabold">ADOPT HEALTH</div>
+                    <Num className={`text-[18px] ${scoreColor(topCtx.ahi / 10)}`}>{topCtx.ahi}/100</Num>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </header>
+        {/* Main */}
+        <main className="flex-1 overflow-y-auto p-6">
+          {activeView === 'card' && <BaseballCard person={currentPerson} org={org} setOrg={setOrg} readOnly={isReviewMode} />}
+          {activeView === 'org-health' && <OrgHealthView org={org} onSelectPerson={handleSelectPerson} onSelectInitiative={handleSelectInitiative} />}
+          {activeView === 'week-history' && <WeeklyHistoryView org={org} setOrg={setOrg} onSelectPerson={handleSelectPerson} />}
+          {activeView === 'initiatives' && <InitiativesView org={org} setOrg={setOrg} />}
+          {activeView === 'initiative-detail' && <InitiativeDetailView org={org} setOrg={setOrg} initId={selectedInitiative} onSelectPerson={handleSelectPerson} />}
+          {activeView === 'people' && <PeopleView org={org} setOrg={setOrg} onSelectPerson={handleSelectPerson} />}
+          {activeView === 'settings' && <SettingsView org={org} setOrg={setOrg} />}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
